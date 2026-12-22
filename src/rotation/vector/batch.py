@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from typing import Self
+from typing import Self, override
 
 import numpy as np
 import numpy.typing as npt
@@ -108,6 +108,7 @@ class RotationVectors(BatchRotation[RotationVector]):
         return SkewSymmetricMatrix.from_vectors(self.value)
 
     @property
+    @override
     def angles(self) -> FloatArray:
         """
         Return the rotation angles in radians, the lengths of the stored vectors, with shape (N,).
@@ -131,23 +132,29 @@ class RotationVectors(BatchRotation[RotationVector]):
             raise ValueError("The axis of the identity rotation is undefined.")
         return self.value / lengths[:, np.newaxis]
 
+    @override
     def _single_with_value(self, value: FloatArray) -> RotationVector:
         return RotationVector(value=value)
 
     @property
+    @override
     def rotation_vector(self) -> FloatArray:
         """Return the stored vectors with shape (N, 3), whose lengths are not reduced to [0, π]."""
         return self.value
 
+    @override
     def _value_from_scipy(self, rotation: Rotation) -> FloatArray:
         return rotation.as_rotvec().reshape(-1, 3)
 
+    @override
     def _with_value(self, value: FloatArray) -> Self:
         return replace(self, value=value)
 
+    @override
     def _to_scipy(self) -> Rotation:
         return Rotation.from_rotvec(np.array(self.value).reshape(-1, 3))
 
     @classmethod
+    @override
     def _from_scipy(cls, rotation: Rotation) -> Self:
         return cls(value=rotation.as_rotvec().reshape(-1, 3))

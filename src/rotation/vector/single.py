@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from typing import Self
+from typing import Self, override
 
 import numpy as np
 import numpy.typing as npt
@@ -134,6 +134,7 @@ class RotationVector(SingleRotation):
         return SkewSymmetricMatrix.from_vectors(self.value)
 
     @property
+    @override
     def angle(self) -> float:
         """
         Return the rotation angle in radians, the length of the stored vector.
@@ -158,19 +159,24 @@ class RotationVector(SingleRotation):
         return self.value / length
 
     @property
+    @override
     def rotation_vector(self) -> FloatArray:
         """Return the stored vector with shape (3,), whose length is not reduced to [0, π]."""
         return self.value
 
+    @override
     def _value_from_scipy(self, rotation: Rotation) -> FloatArray:
         return rotation.as_rotvec()
 
+    @override
     def _with_value(self, value: FloatArray) -> Self:
         return replace(self, value=value)
 
+    @override
     def _to_scipy(self) -> Rotation:
         return Rotation.from_rotvec(np.array(self.value))
 
     @classmethod
+    @override
     def _from_scipy(cls, rotation: Rotation) -> Self:
         return cls(value=rotation.as_rotvec())

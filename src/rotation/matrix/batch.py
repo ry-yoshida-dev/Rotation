@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from typing import Self
+from typing import Self, override
 
 import numpy as np
 import numpy.typing as npt
@@ -94,24 +94,30 @@ class RotationMatrices(BatchRotation[RotationMatrix]):
         """Return the third columns, the rotated z-axes, with shape (N, 3)."""
         return self.value[:, :, 2]
 
+    @override
     def _single_with_value(self, value: FloatArray) -> RotationMatrix:
         return RotationMatrix(value=value)
 
     @property
+    @override
     def rotation_matrix(self) -> FloatArray:
         """Return the stored matrices with shape (N, 3, 3)."""
         return self.value
 
+    @override
     def _value_from_scipy(self, rotation: Rotation) -> FloatArray:
         return rotation.as_matrix().reshape(-1, 3, 3)
 
+    @override
     def _with_value(self, value: FloatArray) -> Self:
         return replace(self, value=value)
 
+    @override
     def _to_scipy(self) -> Rotation:
         return Rotation.from_matrix(np.array(self.value).reshape(-1, 3, 3))
 
     @classmethod
+    @override
     def _from_scipy(cls, rotation: Rotation) -> Self:
         return cls(value=rotation.as_matrix().reshape(-1, 3, 3))
 

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from typing import Self, cast
+from typing import Self, cast, override
 
 import numpy as np
 import numpy.typing as npt
@@ -79,6 +79,7 @@ class Quaternion(SingleRotation):
         return cls(value=array / norm, format=format)
 
     @classmethod
+    @override
     def from_rotation(
         cls,
         rotation: SingleRotation,
@@ -97,6 +98,7 @@ class Quaternion(SingleRotation):
         return super().from_rotation(rotation).with_format(format)
 
     @classmethod
+    @override
     def identity(cls, format: QuaternionFormat = QuaternionFormat.WXYZ) -> Self:
         """
         Create the identity rotation.
@@ -109,6 +111,7 @@ class Quaternion(SingleRotation):
         return super().identity().with_format(format)
 
     @classmethod
+    @override
     def random(
         cls,
         generator: np.random.Generator,
@@ -127,6 +130,7 @@ class Quaternion(SingleRotation):
         return super().random(generator).with_format(format)
 
     @classmethod
+    @override
     def align_vectors(
         cls,
         sources: npt.ArrayLike,
@@ -175,11 +179,13 @@ class Quaternion(SingleRotation):
         return self.format.is_scalar_first
 
     @property
+    @override
     def wxyz(self) -> FloatArray:
         """Return the components in scalar-first order."""
         return self.format.to_wxyz(self.value)
 
     @property
+    @override
     def xyzw(self) -> FloatArray:
         """Return the components in scalar-last order."""
         return QuaternionFormat.XYZW.from_wxyz(self.wxyz)
@@ -204,16 +210,20 @@ class Quaternion(SingleRotation):
         canonical = self._rotation.as_quat(canonical=True, scalar_first=True)
         return self._with_value(self.format.from_wxyz(canonical))
 
+    @override
     def _value_from_scipy(self, rotation: Rotation) -> FloatArray:
         return self.format.from_wxyz(rotation.as_quat(scalar_first=True))
 
+    @override
     def _with_value(self, value: FloatArray) -> Self:
         return replace(self, value=value)
 
+    @override
     def _to_scipy(self) -> Rotation:
         return Rotation.from_quat(np.array(self.wxyz), scalar_first=True)
 
     @classmethod
+    @override
     def _from_scipy(cls, rotation: Rotation) -> Self:
         return cls(
             value=rotation.as_quat(scalar_first=True), format=QuaternionFormat.WXYZ
