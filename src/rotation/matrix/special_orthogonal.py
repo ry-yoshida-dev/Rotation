@@ -1,8 +1,7 @@
 from typing import cast
 
 import numpy as np
-
-from ..types import FloatArray
+from array_type import FloatArray
 
 
 class SpecialOrthogonalMatrix:

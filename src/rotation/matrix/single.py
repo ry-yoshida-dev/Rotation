@@ -5,10 +5,10 @@ from typing import Self
 
 import numpy as np
 import numpy.typing as npt
+from array_type import FloatArray
 from scipy.spatial.transform import Rotation
 
 from ..single import SingleRotation
-from ..types import FloatArray
 from ..utils import to_readonly_array
 from .special_orthogonal import SpecialOrthogonalMatrix
 

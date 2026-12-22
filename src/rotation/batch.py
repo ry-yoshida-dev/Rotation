@@ -6,11 +6,11 @@ from typing import Generic, Self, TypeVar, cast, overload
 
 import numpy as np
 import numpy.typing as npt
+from array_type import BoolArray, FloatArray, IntegerArray
 from scipy.spatial.transform import Rotation
 
 from .representation import RotationRepresentation
 from .single import SingleRotation
-from .types import BoolArray, FloatArray, IndexArray
 
 _SingleRotationT = TypeVar("_SingleRotationT", bound=SingleRotation, covariant=True)
 
@@ -214,10 +214,10 @@ class BatchRotation(RotationRepresentation, ABC, Generic[_SingleRotationT]):
     def __getitem__(self, index: int | np.integer) -> _SingleRotationT: ...
 
     @overload
-    def __getitem__(self, index: slice | IndexArray | BoolArray) -> Self: ...
+    def __getitem__(self, index: slice | IntegerArray | BoolArray) -> Self: ...
 
     def __getitem__(
-        self, index: int | np.integer | slice | IndexArray | BoolArray
+        self, index: int | np.integer | slice | IntegerArray | BoolArray
     ) -> _SingleRotationT | Self:
         """Return one rotation for an integer, and a batch for a slice or an array."""
         if isinstance(index, slice | np.ndarray):

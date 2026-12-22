@@ -1,10 +1,5 @@
-"""Type aliases for NumPy arrays used across the package."""
+"""Type aliases for NumPy arrays, re-exported from ``array_type``."""
 
-from typing import TypeAlias
+from array_type import BoolArray, FloatArray
 
-import numpy as np
-from numpy.typing import NDArray
-
-FloatArray: TypeAlias = NDArray[np.floating]
-BoolArray: TypeAlias = NDArray[np.bool_]
-IndexArray: TypeAlias = NDArray[np.integer]
+__all__ = ["BoolArray", "FloatArray"]

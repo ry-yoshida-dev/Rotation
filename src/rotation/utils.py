@@ -2,8 +2,7 @@ from typing import cast
 
 import numpy as np
 import numpy.typing as npt
-
-from .types import FloatArray
+from array_type import FloatArray
 
 
 def to_readonly_array(value: npt.ArrayLike) -> FloatArray:

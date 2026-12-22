@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Protocol
 
-from ..types import FloatArray
+from array_type import FloatArray
 
 
 class RotationVectorLike(Protocol):

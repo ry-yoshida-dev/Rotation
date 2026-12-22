@@ -1,8 +1,7 @@
 from enum import Enum
 
 import numpy as np
-
-from ..types import FloatArray
+from array_type import FloatArray
 
 
 class QuaternionFormat(Enum):

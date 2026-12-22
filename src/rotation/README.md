@@ -14,5 +14,5 @@ Immutable rotations in SO(3). Each representation stores a validated, read-only 
 | [matrix](./matrix/README.md) | Rotation matrices and projections of approximate matrices onto SO(3). |
 | [vector](./vector/README.md) | Rotation vectors (axis–angle) and their skew-symmetric matrices. |
 | [quaternion](./quaternion/README.md) | Unit quaternions and their component order. |
-| [types.py](./types.py) | Shared NumPy array type alias for floating-point values. |
+| [types.py](./types.py) | `FloatArray` and `BoolArray`, re-exported from `array_type`. |
 | [utils.py](./utils.py) | Read-only copies stored by every container, and vector norms. |
