@@ -1,18 +1,22 @@
+import math
+from collections.abc import Sequence
+
 import numpy as np
 from array_type import FloatArray
 
 from .._polynomial import BilinearMap, QuadraticMap, QuaternionPolynomials
-from ..utils import vector_norms
+from ..utils import float_list, is_single, vector_norms
 
-_SHEPPERD_ROWS = np.array(
-    [
-        [0, 4, 5, 6],
-        [4, 1, 7, 8],
-        [5, 7, 2, 9],
-        [6, 8, 9, 3],
-    ]
+_SHEPPERD_ROW_LISTS: tuple[tuple[int, ...], ...] = (
+    (0, 4, 5, 6),
+    (4, 1, 7, 8),
+    (5, 7, 2, 9),
+    (6, 8, 9, 3),
 )
 """Indices into the ten products ``4 q_i q_j`` that form each row ``4 q_i q`` of ``4 q qᵀ``."""
+
+_SHEPPERD_ROWS = np.array(_SHEPPERD_ROW_LISTS)
+"""The same indices as an array, for stacks."""
 
 _PRODUCT = BilinearMap(QuaternionPolynomials.product, 4, 4)
 _RELATIVE_PRODUCT = BilinearMap(QuaternionPolynomials.relative_product, 4, 4)
@@ -44,6 +48,9 @@ class UnitQuaternion:
         right : FloatArray
             Quaternions with shape (..., 4).
         """
+        if is_single(left, 1) and is_single(right, 1):
+            product = QuaternionPolynomials.product(float_list(left), float_list(right))
+            return UnitQuaternion._pair_result(product, left, right)
         return _PRODUCT(left, right)
 
     @staticmethod
@@ -61,6 +68,11 @@ class UnitQuaternion:
         right : FloatArray
             Quaternions with shape (..., 4).
         """
+        if is_single(left, 1) and is_single(right, 1):
+            product = QuaternionPolynomials.relative_product(
+                float_list(left), float_list(right)
+            )
+            return UnitQuaternion._pair_result(product, left, right)
         return _RELATIVE_PRODUCT(left, right)
 
     @staticmethod
@@ -87,6 +99,9 @@ class UnitQuaternion:
         quaternions : FloatArray
             Non-zero quaternions with shape (..., 4).
         """
+        if is_single(quaternions, 1):
+            unit = UnitQuaternion._normalized_floats(float_list(quaternions))
+            return np.array(unit).reshape(quaternions.shape)
         return quaternions / vector_norms(quaternions, keepdims=True)
 
     @staticmethod
@@ -129,6 +144,17 @@ class UnitQuaternion:
             Rotation matrices with shape (..., 3, 3) in the column-vector convention.
         """
         shape = quaternions.shape[:-1] + (3, 3)
+        if is_single(quaternions, 1):
+            entries = QuaternionPolynomials.scaled_matrix(float_list(quaternions))
+            if is_normalized:
+                return np.array(entries[:9]).reshape(shape)
+            squared_norm = entries[9]
+            if squared_norm == 0.0:
+                # NumPy divides 0 by 0 into NaN, where Python floats raise.
+                return np.full(shape, math.nan)
+            return np.array([entry / squared_norm for entry in entries[:9]]).reshape(
+                shape
+            )
         if is_normalized:
             matrices = _UNIT_MATRIX(quaternions)
         else:
@@ -157,6 +183,14 @@ class UnitQuaternion:
         FloatArray
             Unit quaternions with shape (..., 4).
         """
+        if is_single(matrices, 2):
+            scalar_products = QuaternionPolynomials.matrix_products(
+                float_list(matrices)
+            )
+            chosen = max(range(4), key=scalar_products.__getitem__)
+            row = [scalar_products[index] for index in _SHEPPERD_ROW_LISTS[chosen]]
+            unit = UnitQuaternion._normalized_floats(row)
+            return np.array(unit).reshape(matrices.shape[:-2] + (4,))
         entries = matrices.reshape(matrices.shape[:-2] + (9,))
         products = np.stack(
             QuaternionPolynomials.matrix_products(
@@ -186,6 +220,10 @@ class UnitQuaternion:
         FloatArray
             Angles with shape (...).
         """
+        if is_single(quaternions, 1):
+            w, x, y, z = float_list(quaternions)
+            angle = 2.0 * math.atan2(math.hypot(math.hypot(x, y), z), abs(w))
+            return np.full(quaternions.shape[:-1], angle)
         sines = np.hypot(
             np.hypot(quaternions[..., 1], quaternions[..., 2]), quaternions[..., 3]
         )
@@ -247,3 +285,22 @@ class UnitQuaternion:
         davenport[..., 1, 3] = davenport[..., 3, 1] = b02 + b20
         davenport[..., 2, 3] = davenport[..., 3, 2] = b12 + b21
         return UnitQuaternion.dominant_eigenvectors(davenport)
+
+    @staticmethod
+    def _pair_result(
+        components: tuple[float, float, float, float],
+        left: FloatArray,
+        right: FloatArray,
+    ) -> FloatArray:
+        """Return the components of one product with the shape of the longer operand."""
+        shape = left.shape if left.ndim >= right.ndim else right.shape
+        return np.array(components).reshape(shape)
+
+    @staticmethod
+    def _normalized_floats(components: Sequence[float]) -> list[float]:
+        """Return one quaternion divided by its norm, with NumPy's NaN for a zero quaternion."""
+        w, x, y, z = components
+        norm = math.sqrt(w * w + x * x + y * y + z * z)
+        if norm == 0.0:
+            return [math.nan] * 4
+        return [w / norm, x / norm, y / norm, z / norm]

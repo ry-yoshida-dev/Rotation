@@ -1,7 +1,9 @@
+import math
+
 import numpy as np
 from array_type import FloatArray
 
-from ..utils import cross_products, dot_products, vector_norms
+from ..utils import cross_products, dot_products, float_list, is_single, vector_norms
 from .nearest_rotation_solver import NearestRotationSolver
 from .unit_quaternion import UnitQuaternion
 
@@ -96,6 +98,12 @@ class SpecialOrthogonalMatrix:
         FloatArray
             Angles with shape (...).
         """
+        if is_single(matrices, 2):
+            m00, m01, m02, m10, m11, m12, m20, m21, m22 = float_list(matrices)
+            ax, ay, az = m21 - m12, m02 - m20, m10 - m01
+            sine = 0.5 * math.sqrt(ax * ax + ay * ay + az * az)
+            angle = math.atan2(sine, 0.5 * (m00 + m11 + m22 - 1.0))
+            return np.full(matrices.shape[:-2], angle)
         m = matrices
         x = m[..., 2, 1] - m[..., 1, 2]
         y = m[..., 0, 2] - m[..., 2, 0]

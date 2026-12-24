@@ -5,12 +5,12 @@ from .ring_element import RingElement
 
 class QuaternionPolynomials:
     """
-    The polynomial formulas of quaternion arithmetic, the single definition of each.
+    The polynomial formulas of quaternion arithmetic, the single definition both evaluation paths share.
 
     Each formula takes the components ``[w, x, y, z]`` of scalar-first quaternions
-    as a sequence of ring elements, such as one array per component for a stack.
-    ``BilinearMap`` and ``QuadraticMap`` also derive their coefficient tensors from
-    these formulas.
+    as a sequence of ring elements: Python floats for one rotation, or one array per
+    component for a stack. ``BilinearMap`` and ``QuadraticMap`` also derive their
+    coefficient tensors from these formulas.
     """
 
     @staticmethod

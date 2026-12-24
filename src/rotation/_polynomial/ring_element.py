@@ -5,8 +5,9 @@ class RingElement(Protocol):
     """
     A value with ring arithmetic: a float, or an array of floats combined elementwise.
 
-    Polynomial formulas typed with it evaluate a stack of rotations with one array per
-    component, and also accept plain floats.
+    Polynomial formulas typed with it evaluate one rotation with Python floats, which
+    avoids NumPy's per-call overhead, and a stack of rotations with one array per
+    component, so both paths share a single definition of each formula.
     """
 
     def __add__(self, other: Self | float, /) -> Self:

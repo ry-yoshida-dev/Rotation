@@ -29,8 +29,8 @@ class QuadraticMap:
     fixed number of NumPy calls. Long stacks form only the distinct products
     ``a_i a_{i+d}``, taken from shifted slices of the components, and multiply them
     by the matching coefficients in chunks that stay in cache. The coefficients are
-    derived from the formula by polarization on basis vectors, so the formula remains
-    the only definition of the map.
+    derived from the formula by polarization on basis vectors, so the formula, which
+    also evaluates one rotation with floats, remains the only definition of the map.
 
     Parameters
     ----------

@@ -16,6 +16,24 @@ def row_slices(count: int) -> list[slice]:
     return [slice(start, start + CHUNK_ROWS) for start in range(0, count, CHUNK_ROWS)]
 
 
+def is_single(array: FloatArray, element_ndim: int) -> bool:
+    """
+    Return whether ``array`` holds one element, either alone or as a stack of one.
+
+    Kernels evaluate such arrays with Python floats, which avoids NumPy's per-call
+    overhead.
+    """
+    return array.ndim == element_ndim or (
+        array.ndim == element_ndim + 1 and len(array) == 1
+    )
+
+
+def float_list(array: FloatArray) -> list[float]:
+    """Return the entries of ``array`` in row-major order as Python floats."""
+    entries: list[float] = array.ravel().tolist()
+    return entries
+
+
 def to_readonly_array(value: npt.ArrayLike) -> FloatArray:
     """Return a C-contiguous float64 copy of ``value`` whose ``writeable`` flag is disabled."""
     readonly_value: FloatArray = np.array(value, dtype=np.float64, copy=True, order="C")

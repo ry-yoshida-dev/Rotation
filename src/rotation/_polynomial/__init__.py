@@ -1,4 +1,4 @@
-"""Polynomial formulas written once, and their evaluation on stacks."""
+"""Polynomial formulas written once for floats and float arrays, and their evaluation on stacks."""
 
 from .bilinear_map import BILINEAR_TENSOR_ROWS, BilinearMap
 from .quadratic_map import QUADRATIC_TENSOR_ROWS, QuadraticMap

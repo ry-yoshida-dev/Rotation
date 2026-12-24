@@ -1,4 +1,4 @@
-"""Tests that the small-stack and long-stack evaluation paths of the kernels agree."""
+"""Tests that the float, small-stack, and long-stack evaluation paths of the kernels agree."""
 
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ from rotation._polynomial import (
 )
 from rotation.utils import CHUNK_ROWS
 
-# Lengths on both sides of every path boundary: one element, row-major outer products
+# Lengths on both sides of every path boundary: floats (1), row-major outer products
 # up to the quadratic and bilinear limits, component-major products beyond, and more
 # than one chunk.
 LENGTHS = [
@@ -207,7 +207,7 @@ class TestKernelPaths:
 
     def test_shortest_arc_paths_agree(self) -> None:
         """
-        Verify one shortest arc against a stack, including parallel and opposite pairs.
+        Verify the float path of the shortest arc, including parallel and opposite pairs.
 
         Output: the stacked kernel's rows.
         """

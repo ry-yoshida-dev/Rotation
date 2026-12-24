@@ -1,8 +1,10 @@
+import math
+
 import numpy as np
 from array_type import FloatArray
 
 from .._polynomial import QUADRATIC_TENSOR_ROWS
-from ..utils import SMALLEST_LENGTH
+from ..utils import SMALLEST_LENGTH, float_list, is_single
 from .rodrigues_coefficients import RodriguesCoefficients
 from .unit_quaternion import UnitQuaternion
 
@@ -39,6 +41,9 @@ class ExponentialMap:
         FloatArray
             Angles with shape (...).
         """
+        if is_single(vectors, 1):
+            x, y, z = float_list(vectors)
+            return np.full(vectors.shape[:-1], math.hypot(math.hypot(x, y), z))
         return np.hypot(np.hypot(vectors[..., 0], vectors[..., 1]), vectors[..., 2])
 
     @staticmethod
@@ -90,6 +95,15 @@ class ExponentialMap:
         """
         # Lengths are hypotenuses, which never underflow to zero for a non-zero vector,
         # so a zero length means a zero vector and any finite ratio then gives 0.
+        if is_single(vectors, 1):
+            x, y, z = float_list(vectors)
+            angle = math.hypot(math.hypot(x, y), z)
+            if not math.isfinite(angle):
+                # NumPy's sine and cosine of a non-finite angle are NaN.
+                return np.full(vectors.shape[:-1] + (4,), math.nan)
+            ratio = math.sin(0.5 * angle) / max(angle, SMALLEST_LENGTH)
+            quaternion = (math.cos(0.5 * angle), ratio * x, ratio * y, ratio * z)
+            return np.array(quaternion).reshape(vectors.shape[:-1] + (4,))
         is_rows = vectors.ndim == 2
         rows = vectors if is_rows else vectors.reshape(-1, 3)
         quaternions = np.empty((len(rows), 4), dtype=np.float64)
@@ -131,6 +145,14 @@ class ExponentialMap:
             Rotation vectors with shape (..., 3).
         """
         # q and -q are the same rotation; the sign of w picks the angle in [0, π].
+        if is_single(quaternions, 1):
+            w, x, y, z = float_list(quaternions)
+            sine = math.hypot(math.hypot(x, y), z)
+            scale = 2.0 * math.atan2(sine, abs(w)) / max(sine, SMALLEST_LENGTH)
+            if w < 0.0:
+                scale = -scale
+            vector = (scale * x, scale * y, scale * z)
+            return np.array(vector).reshape(quaternions.shape[:-1] + (3,))
         vector_parts = quaternions[..., 1:]
         scalars = quaternions[..., 0]
         sines = np.hypot(
@@ -177,6 +199,15 @@ class ExponentialMap:
         vectors : FloatArray
             Rotation vectors with shape (..., 3), of any length.
         """
+        if is_single(vectors, 1):
+            x, y, z = float_list(vectors)
+            angle = math.hypot(math.hypot(x, y), z)
+            if not angle > _REDUCTION_THRESHOLD:
+                return vectors
+            wrapped_angle = angle % (2.0 * math.pi)
+            if wrapped_angle > math.pi:
+                wrapped_angle -= 2.0 * math.pi
+            return vectors * (wrapped_angle / angle)
         angles = ExponentialMap.angles(vectors)
         is_long = angles > _REDUCTION_THRESHOLD
         if not np.any(is_long):

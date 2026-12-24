@@ -19,7 +19,7 @@ Immutable rotations in SO(3) as matrices, rotation vectors, and quaternions, sin
 | [vector](./vector/README.md) | Rotation vectors (axis–angle) and the Jacobians of the exponential map at them. |
 | [quaternion](./quaternion/README.md) | Unit quaternions and their component order. |
 | [algebra](./algebra/README.md) | Array-level kernels of SO(3): exponential map, quaternions, matrix checks and nearest rotations, shortest arcs. |
-| [_polynomial](./_polynomial/README.md) | Private polynomial formulas and their evaluation on stacks. |
+| [_polynomial](./_polynomial/README.md) | Private polynomial formulas shared by floats and arrays, and their evaluation on stacks. |
 | [estimation](./estimation/README.md) | Rotation means and vector alignment. |
 | [types.py](./types.py) | `FloatArray` and `BoolArray`, re-exported from `array_type`. |
-| [utils.py](./utils.py) | Read-only arrays, typed vector products, and the chunking helper shared by every module. |
+| [utils.py](./utils.py) | Read-only arrays, typed vector products, and the single-element and chunking helpers shared by every module. |

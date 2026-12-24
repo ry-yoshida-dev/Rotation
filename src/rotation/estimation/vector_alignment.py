@@ -1,3 +1,4 @@
+import math
 from collections.abc import Sequence
 from typing import cast
 
@@ -82,6 +83,10 @@ class VectorAlignment:
             singular value and against ``Σ w_i |s_i| |t_i|``, respectively.
         """
         profiles = VectorAlignment.attitude_profiles(sources, targets, weights)
+        if profiles.ndim == 2:
+            return VectorAlignment._solve_one(
+                profiles, sources, targets, weights, solver, degeneracy_tolerance
+            )
         # The rank tests are of degree 4 in B, so B is scaled to a largest entry of 1
         # first, which keeps them clear of underflow and overflow at any input scale.
         largest_entries = np.max(np.abs(profiles), axis=(-2, -1))
@@ -113,6 +118,37 @@ class VectorAlignment:
         )
         arcs = np.where(is_vanishing[..., np.newaxis, np.newaxis], np.eye(3), arcs)
         return np.where(is_collinear[..., np.newaxis, np.newaxis], arcs, rotations)
+
+    @staticmethod
+    def _solve_one(
+        profile: FloatArray,
+        sources: FloatArray,
+        targets: FloatArray,
+        weights: FloatArray,
+        solver: NearestRotationSolver,
+        degeneracy_tolerance: float,
+    ) -> FloatArray:
+        """Return the optimal rotation matrix of one problem, deciding its rank with floats."""
+        raw_entries: list[float] = profile.ravel().tolist()
+        largest_entry = max(abs(entry) for entry in raw_entries)
+        divisor = largest_entry if largest_entry > 0.0 else 1.0
+        entries = [entry / divisor for entry in raw_entries]
+        invariants = VectorAlignment._invariants(entries)
+        squared_norm = invariants[0] + invariants[1] + invariants[2]
+        if math.sqrt(invariants[3]) > degeneracy_tolerance * squared_norm:
+            return SpecialOrthogonalMatrix.nearest(profile, solver)
+        scale = float(
+            dot_products(weights, vector_norms(sources) * vector_norms(targets))
+        )
+        if math.sqrt(squared_norm) <= degeneracy_tolerance * (scale / divisor):
+            return np.eye(3)
+        largest = max(range(3), key=invariants.__getitem__)
+        scaled = np.array(entries).reshape(3, 3)
+        source_direction = scaled[largest, ...]
+        target_direction = scaled @ source_direction
+        return UnitQuaternion.to_matrices(
+            ShortestArc.to_wxyz(source_direction, target_direction)
+        )
 
     @staticmethod
     def _invariants[T: RingElement](entries: Sequence[T]) -> tuple[T, T, T, T]:

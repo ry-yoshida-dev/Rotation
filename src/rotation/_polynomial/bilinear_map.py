@@ -31,8 +31,8 @@ class BilinearMap:
     fixed number of NumPy calls. Long stacks form the same products component by
     component, in chunks that stay in cache, so that every product is one
     contiguous multiplication. The tensor is derived from the formula by evaluating
-    it on pairs of basis vectors, so the formula remains the only definition of the
-    map.
+    it on pairs of basis vectors, so the formula, which also evaluates one pair with
+    floats, remains the only definition of the map.
 
     Parameters
     ----------
