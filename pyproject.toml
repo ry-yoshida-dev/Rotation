@@ -8,7 +8,7 @@ version = "0.1.0"
 authors = [
   { name = "Ryuto Yoshida" },
 ]
-description = "Immutable 3D rotations as matrices, rotation vectors, and quaternions, single or batched, with closed-form NumPy conversions, composition, means, and vector alignment."
+description = "Immutable 3D rotations as matrices, rotation vectors, and quaternions, single or batched, with closed-form NumPy conversions, Jacobians, means, and vector alignment."
 readme = "README.md"
 requires-python = ">=3.12"
 classifiers = [

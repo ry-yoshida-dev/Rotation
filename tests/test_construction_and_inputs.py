@@ -86,13 +86,15 @@ class TestTrustedConstruction:
             single @ quaternions,
             vectors.inverse,
             quaternions**0.5,
+            single.slerp(matrices[0], 0.3),
             matrices.mean(),
             quaternions.canonical(),
             quaternions.with_format(QuaternionFormat.WXYZ),
             RotationMatrix.align_vectors(sources, sources),
-            RotationMatrices.from_approximate_matrices_by_svd(matrices.value),
+            Quaternions.between_vectors(sources, sources[::-1]),
+            RotationMatrices.from_approximate_matrices(matrices.value),
         ]
-        assert len(derived) == 20
+        assert len(derived) == 22
         assert validation_calls == []
         _ = RotationMatrix(value=np.eye(3))
         assert validation_calls == ["RotationMatrix"]
@@ -150,20 +152,55 @@ class TestIndexing:
 
 
 class TestInputChecks:
-    @pytest.mark.parametrize("value", [np.inf, -np.inf, np.nan])
-    def test_non_finite_exponents_are_rejected(self, value: float) -> None:
+    def test_single_slerp_rejects_a_batch(self) -> None:
         """
-        Verify exponents must be finite.
+        Verify a single rotation cannot interpolate towards a batch.
+
+        Output: TypeError pointing to BatchRotation.slerp.
+        """
+        generator = np.random.default_rng(4)
+        # A batch passed where the signature asks for a single rotation, as untyped code may.
+        batch = cast(
+            SingleRotation, cast(object, RotationMatrices.random(3, generator))
+        )
+        with pytest.raises(TypeError, match="BatchRotation.slerp"):
+            _ = RotationMatrix.random(generator).slerp(batch, 0.5)
+
+    @pytest.mark.parametrize("value", [np.inf, -np.inf, np.nan])
+    def test_non_finite_fractions_and_exponents_are_rejected(
+        self, value: float
+    ) -> None:
+        """
+        Verify interpolation fractions and exponents must be finite.
 
         Output: ValueError naming the argument.
         """
         generator = np.random.default_rng(5)
         single = RotationVector.random(generator)
         batch = RotationVectors.random(2, generator)
+        with pytest.raises(ValueError, match="fraction"):
+            _ = single.slerp(single, value)
+        with pytest.raises(ValueError, match="fractions"):
+            _ = batch.slerp(single, [0.5, value])
         with pytest.raises(ValueError, match="exponent"):
             _ = single**value
         with pytest.raises(ValueError, match="exponent"):
             _ = batch**value
+
+    @pytest.mark.parametrize("tolerance", [-1.0, np.inf, np.nan])
+    def test_invalid_degeneracy_tolerances_are_rejected(self, tolerance: float) -> None:
+        """
+        Verify the degeneracy tolerance of vector alignment must be finite and non-negative.
+
+        Output: ValueError naming the argument, for single and batched alignment.
+        """
+        pair = np.array([[1.0, 0.0, 0.0]])
+        with pytest.raises(ValueError, match="degeneracy_tolerance"):
+            _ = RotationMatrix.align_vectors(pair, pair, degeneracy_tolerance=tolerance)
+        with pytest.raises(ValueError, match="degeneracy_tolerance"):
+            _ = RotationMatrices.align_vectors(
+                pair[np.newaxis], pair[np.newaxis], degeneracy_tolerance=tolerance
+            )
 
 
 class TestAlignmentScale:
@@ -174,14 +211,16 @@ class TestAlignmentScale:
         """
         Verify the rank decisions do not underflow or overflow for tiny or huge vectors.
 
-        Output: the true rotation to rounding.
+        Output: the true rotation to rounding, for single and batched alignment.
         """
         generator = np.random.default_rng(6)
         sources = generator.standard_normal((6, 3)) * scale
         truth = RotationMatrix.random(generator)
         targets = truth.apply(sources)
         single = RotationMatrix.align_vectors(sources, targets)
+        batch = RotationMatrices.align_vectors(sources[np.newaxis], targets[np.newaxis])
         assert single.angle_to(truth) < 1e-14
+        assert batch[0].angle_to(truth) < 1e-14
 
 
 class TestOutputLayout:

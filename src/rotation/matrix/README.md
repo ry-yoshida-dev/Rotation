@@ -22,7 +22,7 @@ import numpy as np
 from rotation.matrix import RotationMatrix
 
 noisy = np.eye(3) + 1e-3 * np.random.default_rng(0).standard_normal((3, 3))
-fitted = RotationMatrix.from_approximate_matrix_by_svd(noisy)  # the nearest rotation
+fitted = RotationMatrix.from_approximate_matrix(noisy)  # the nearest rotation
 print(fitted.z_axis)
 upright = RotationMatrix.from_approximate_matrix_by_qr(noisy)
 print(upright.x_axis)  # the first column of noisy, normalized

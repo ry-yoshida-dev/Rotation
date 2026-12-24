@@ -2,6 +2,8 @@ import numpy as np
 from array_type import FloatArray
 
 from ..utils import cross_products, dot_products, vector_norms
+from .nearest_rotation_solver import NearestRotationSolver
+from .unit_quaternion import UnitQuaternion
 
 _RELATIVE_TOLERANCE = 1e-5
 """Relative tolerance of the checks, kept from their original ``numpy.allclose`` form."""
@@ -103,6 +105,27 @@ class SpecialOrthogonalMatrix:
         return np.arctan2(sines, cosines)
 
     @staticmethod
+    def nearest(
+        matrices: FloatArray,
+        solver: NearestRotationSolver = NearestRotationSolver.SVD,
+    ) -> FloatArray:
+        """
+        Return the rotation matrix closest to each matrix in the Frobenius norm.
+
+        Parameters
+        ----------
+        matrices : FloatArray
+            Approximate rotation matrices with shape (..., 3, 3).
+        solver : NearestRotationSolver, default NearestRotationSolver.SVD
+            Decomposition that finds the closest rotation.
+        """
+        match solver:
+            case NearestRotationSolver.SVD:
+                return SpecialOrthogonalMatrix.project_by_svd(matrices)
+            case NearestRotationSolver.QUATERNION:
+                return SpecialOrthogonalMatrix.project_by_quaternion(matrices)
+
+    @staticmethod
     def project_by_svd(matrices: FloatArray) -> FloatArray:
         """
         Return the rotation matrix closest to each matrix in the Frobenius norm.
@@ -119,6 +142,20 @@ class SpecialOrthogonalMatrix:
         signs = np.sign(SpecialOrthogonalMatrix.determinants(left @ right))
         left[..., :, -1] *= signs[..., np.newaxis]
         return left @ right
+
+    @staticmethod
+    def project_by_quaternion(matrices: FloatArray) -> FloatArray:
+        """
+        Return the rotation matrix closest to each matrix, from the dominant eigenvector of Davenport's matrix.
+
+        The result equals ``project_by_svd`` wherever the closest rotation is unique.
+
+        Parameters
+        ----------
+        matrices : FloatArray
+            Approximate rotation matrices with shape (..., 3, 3).
+        """
+        return UnitQuaternion.to_matrices(UnitQuaternion.trace_maximizers(matrices))
 
     @staticmethod
     def project_by_qr(matrices: FloatArray) -> FloatArray:

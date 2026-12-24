@@ -7,7 +7,7 @@ import numpy as np
 import numpy.typing as npt
 from array_type import FloatArray
 
-from ..algebra import SpecialOrthogonalMatrix
+from ..algebra import NearestRotationSolver, SpecialOrthogonalMatrix
 from ..arithmetic import RotationArithmetic
 from ..single import SingleRotation
 from ..utils import to_readonly_array
@@ -76,6 +76,30 @@ class RotationMatrix(SingleRotation):
         )
 
     @classmethod
+    def from_approximate_matrix(
+        cls,
+        value: npt.ArrayLike,
+        solver: NearestRotationSolver = NearestRotationSolver.SVD,
+    ) -> Self:
+        """
+        Create the rotation matrix closest to an approximate one in the Frobenius norm, such as a drifted product or a noisy estimate.
+
+        Parameters
+        ----------
+        value : array_like
+            Approximate rotation matrix with shape (3, 3).
+        solver : NearestRotationSolver, default NearestRotationSolver.SVD
+            Decomposition that finds the closest rotation.
+
+        Raises
+        ------
+        ValueError
+            If ``value`` does not have shape (3, 3) or is not finite.
+        """
+        matrix = cls._as_finite_approximation(value)
+        return cls._from_layout(SpecialOrthogonalMatrix.nearest(matrix, solver))
+
+    @classmethod
     def from_approximate_matrix_by_svd(cls, value: npt.ArrayLike) -> Self:
         """
         Create the rotation matrix closest to an approximate one in the Frobenius norm, by singular value decomposition.
@@ -90,8 +114,7 @@ class RotationMatrix(SingleRotation):
         ValueError
             If ``value`` does not have shape (3, 3) or is not finite.
         """
-        matrix = cls._as_finite_approximation(value)
-        return cls._from_layout(SpecialOrthogonalMatrix.project_by_svd(matrix))
+        return cls.from_approximate_matrix(value, NearestRotationSolver.SVD)
 
     @classmethod
     def from_approximate_matrix_by_qr(cls, value: npt.ArrayLike) -> Self:

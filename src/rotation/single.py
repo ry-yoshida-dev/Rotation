@@ -7,12 +7,13 @@ import numpy as np
 import numpy.typing as npt
 from array_type import FloatArray
 
+from .algebra import NearestRotationSolver, ShortestArc
 from .estimation import VectorAlignment
 from .representation import RotationRepresentation
 from .validation import InputValidation
 
 DEGENERACY_TOLERANCE = 1e-10
-"""Relative size below which vector alignment treats a configuration as collinear."""
+"""Default relative size below which vector alignment treats a configuration as collinear."""
 
 
 class SingleRotation(RotationRepresentation, ABC):
@@ -60,6 +61,9 @@ class SingleRotation(RotationRepresentation, ABC):
         sources: npt.ArrayLike,
         targets: npt.ArrayLike,
         weights: npt.ArrayLike | None = None,
+        *,
+        solver: NearestRotationSolver = NearestRotationSolver.SVD,
+        degeneracy_tolerance: float = DEGENERACY_TOLERANCE,
     ) -> Self:
         """
         Estimate the rotation that best maps ``sources`` onto ``targets``.
@@ -81,15 +85,50 @@ class SingleRotation(RotationRepresentation, ABC):
         weights : array_like or None, default None
             Non-negative weight of each pair with shape (M,). ``None`` weighs every
             pair equally.
+        solver : NearestRotationSolver, default NearestRotationSolver.SVD
+            Decomposition that finds the optimal rotation: SVD is the Kabsch–Umeyama
+            method and QUATERNION is Horn's.
+        degeneracy_tolerance : float, default 1e-10
+            Ratio of the second to the largest singular value of the attitude
+            profile matrix below which the pairs count as collinear; finite and
+            non-negative.
 
         Raises
         ------
         ValueError
             If ``sources`` and ``targets`` do not have the same shape (M, 3) with
             M >= 1 or are not finite, if ``weights`` does not have shape (M,), is
-            negative or non-finite, or is zero everywhere.
+            negative or non-finite, or is zero everywhere, or if
+            ``degeneracy_tolerance`` is negative or not finite.
         """
-        return cls._from_layout(cls._aligned_layout(sources, targets, weights))
+        return cls._from_layout(
+            cls._aligned_layout(sources, targets, weights, solver, degeneracy_tolerance)
+        )
+
+    @classmethod
+    def between_vectors(cls, source: npt.ArrayLike, target: npt.ArrayLike) -> Self:
+        """
+        Create the smallest rotation that turns the direction of ``source`` into that of ``target``.
+
+        The rotation is about ``source × target``. For opposite directions, where
+        every perpendicular axis gives a half turn, the axis is perpendicular to
+        ``source`` and to the coordinate axis along which ``source`` has its
+        smallest component.
+
+        Parameters
+        ----------
+        source : array_like
+            Direction before the rotation with shape (3,), of any non-zero length.
+        target : array_like
+            Direction after the rotation with shape (3,), of any non-zero length.
+
+        Raises
+        ------
+        ValueError
+            If ``source`` or ``target`` does not have shape (3,), is not finite, or
+            has zero length.
+        """
+        return cls._from_layout(cls._arc_layout(source, target))
 
     @property
     def angle(self) -> float:
@@ -129,6 +168,36 @@ class SingleRotation(RotationRepresentation, ABC):
         """
         return self.angle_to(other) <= atol
 
+    def slerp(self, other: SingleRotation, fraction: float) -> Self:
+        """
+        Return the rotation ``fraction`` of the way along the shortest geodesic from ``self`` to ``other``.
+
+        This is spherical linear interpolation, ``self ∘ (self⁻¹ ∘ other) ** fraction``:
+        0 gives ``self``, 1 gives ``other``, and values outside [0, 1] extrapolate
+        along the same geodesic at constant angular speed.
+
+        Parameters
+        ----------
+        other : SingleRotation
+            Rotation at ``fraction = 1``, in any representation.
+        fraction : float
+            Position along the geodesic.
+
+        Raises
+        ------
+        TypeError
+            If ``other`` is a batch; use ``BatchRotation.slerp`` to interpolate
+            towards each rotation of a batch.
+        ValueError
+            If ``fraction`` is infinite or NaN.
+        """
+        if other._is_batch:
+            raise TypeError(
+                "Invalid other: must be a single rotation; interpolate from a batch with BatchRotation.slerp."
+            )
+        value = InputValidation.finite_scalar(fraction, "fraction")
+        return self._with_layout(self._interpolated_layout(other, value))
+
     def __matmul__(self, other: SingleRotation) -> Self:
         """
         Return the composition that applies ``other`` first and then ``self``.
@@ -154,12 +223,23 @@ class SingleRotation(RotationRepresentation, ABC):
         sources: npt.ArrayLike,
         targets: npt.ArrayLike,
         weights: npt.ArrayLike | None,
+        solver: NearestRotationSolver,
+        degeneracy_tolerance: float,
     ) -> FloatArray:
         source_array, target_array = InputValidation.correspondences(
             sources, targets, 2
         )
         weight_array = InputValidation.weights(weights, (len(source_array),))
+        tolerance = InputValidation.tolerance(
+            degeneracy_tolerance, "degeneracy_tolerance"
+        )
         matrix = VectorAlignment.solve(
-            source_array, target_array, weight_array, DEGENERACY_TOLERANCE
+            source_array, target_array, weight_array, solver, tolerance
         )
         return cls._arithmetic.from_rotation_matrices(matrix)
+
+    @classmethod
+    def _arc_layout(cls, source: npt.ArrayLike, target: npt.ArrayLike) -> FloatArray:
+        source_array, target_array = InputValidation.directions(source, target, 1)
+        quaternion = ShortestArc.to_wxyz(source_array, target_array)
+        return cls._arithmetic.from_wxyz(quaternion)

@@ -10,9 +10,10 @@ import numpy as np
 import numpy.typing as npt
 from array_type import FloatArray
 
-from .algebra import ExponentialMap
+from .algebra import ExponentialMap, SkewSymmetricMatrix, UnitQuaternion
 from .arithmetic import RotationArithmetic
 from .array_form import ArrayForm
+from .perturbation import Perturbation
 from .utils import as_readonly, matrix_vector_products, vector_norms
 from .validation import InputValidation
 
@@ -249,6 +250,46 @@ class RotationRepresentation(ABC):
             return array @ matrices.T
         return matrix_vector_products(matrices, array)
 
+    def apply_jacobian(
+        self, vectors: npt.ArrayLike, perturbation: Perturbation = Perturbation.LEFT
+    ) -> FloatArray:
+        """
+        Return the derivative of the rotated vectors ``R @ v`` with respect to a perturbation ``δ`` of ``R``.
+
+        The derivative at ``δ = 0`` is ``-[R v]×`` for ``exp(δ) R``, ``-R [v]×`` for
+        ``R exp(δ)``, and ``-[R v]× J_l(ω)`` for ``exp(ω + δ)``, with the left Jacobian
+        ``J_l`` at the rotation vector ``ω`` that ``rotation_vector`` returns.
+
+        Parameters
+        ----------
+        vectors : array_like
+            Vectors with the shapes ``apply`` accepts.
+        perturbation : Perturbation, default Perturbation.LEFT
+            How ``δ`` perturbs the rotation.
+
+        Returns
+        -------
+        FloatArray
+            Jacobians ``∂(R v) / ∂δ`` with the shape of ``apply``'s result followed by
+            (3,).
+
+        Raises
+        ------
+        ValueError
+            If ``vectors`` does not have a shape that ``apply`` accepts.
+        """
+        rotated = self.apply(vectors)
+        match perturbation:
+            case Perturbation.LEFT:
+                return -SkewSymmetricMatrix.from_vectors(rotated)
+            case Perturbation.RIGHT:
+                skews = SkewSymmetricMatrix.from_vectors(self._as_vectors(vectors))
+                return -cast(FloatArray, np.matmul(self.rotation_matrix, skews))
+            case Perturbation.ROTATION_VECTOR:
+                jacobians = ExponentialMap.left_jacobians(self.rotation_vector)
+                skews = SkewSymmetricMatrix.from_vectors(rotated)
+                return -cast(FloatArray, np.matmul(skews, jacobians))
+
     def _scaled_layout(self, exponents: float | FloatArray) -> FloatArray:
         """Return the rotations about the same axes by ``exponents`` times their angles in [0, π]."""
         vectors = ExponentialMap.reduce(self.rotation_vector)
@@ -257,6 +298,23 @@ class RotationRepresentation(ABC):
         else:
             vectors = exponents * vectors
         return self._arithmetic.from_rotation_vectors(vectors)
+
+    def _interpolated_layout(
+        self, other: RotationRepresentation, fractions: float | FloatArray
+    ) -> FloatArray:
+        """Return ``self ∘ (self⁻¹ ∘ other) ** fractions`` in the canonical layout."""
+        relative = ExponentialMap.from_wxyz(
+            UnitQuaternion.relative(self._unit_wxyz, other._unit_wxyz)
+        )
+        steps: FloatArray
+        if isinstance(fractions, np.ndarray):
+            steps = fractions[..., np.newaxis] * relative
+        else:
+            steps = fractions * relative
+        product = UnitQuaternion.multiply(
+            self._unit_wxyz, ExponentialMap.to_wxyz(steps)
+        )
+        return self._arithmetic.from_wxyz(UnitQuaternion.normalize(product))
 
     def _relative_angles(self, other: RotationRepresentation) -> FloatArray:
         form = self._arithmetic.composition_form

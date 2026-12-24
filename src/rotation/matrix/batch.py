@@ -7,7 +7,7 @@ import numpy as np
 import numpy.typing as npt
 from array_type import FloatArray
 
-from ..algebra import SpecialOrthogonalMatrix
+from ..algebra import NearestRotationSolver, SpecialOrthogonalMatrix
 from ..arithmetic import RotationArithmetic
 from ..batch import BatchRotation
 from ..utils import to_readonly_array
@@ -45,6 +45,30 @@ class RotationMatrices(BatchRotation[RotationMatrix]):
         object.__setattr__(self, "value", to_readonly_array(matrices))
 
     @classmethod
+    def from_approximate_matrices(
+        cls,
+        value: npt.ArrayLike,
+        solver: NearestRotationSolver = NearestRotationSolver.SVD,
+    ) -> Self:
+        """
+        Create the rotation matrices closest to approximate ones in the Frobenius norm, such as a drifted product or a noisy estimate.
+
+        Parameters
+        ----------
+        value : array_like
+            Approximate rotation matrices with shape (N, 3, 3).
+        solver : NearestRotationSolver, default NearestRotationSolver.SVD
+            Decomposition that finds the closest rotation.
+
+        Raises
+        ------
+        ValueError
+            If ``value`` does not have shape (N, 3, 3) or is not finite.
+        """
+        matrices = cls._as_finite_approximation(value)
+        return cls._from_layout(SpecialOrthogonalMatrix.nearest(matrices, solver))
+
+    @classmethod
     def from_approximate_matrices_by_svd(cls, value: npt.ArrayLike) -> Self:
         """
         Create the rotation matrices closest to approximate ones in the Frobenius norm, by singular value decomposition.
@@ -59,8 +83,7 @@ class RotationMatrices(BatchRotation[RotationMatrix]):
         ValueError
             If ``value`` does not have shape (N, 3, 3) or is not finite.
         """
-        matrices = cls._as_finite_approximation(value)
-        return cls._from_layout(SpecialOrthogonalMatrix.project_by_svd(matrices))
+        return cls.from_approximate_matrices(value, NearestRotationSolver.SVD)
 
     @classmethod
     def from_approximate_matrices_by_qr(cls, value: npt.ArrayLike) -> Self:

@@ -211,3 +211,39 @@ class UnitQuaternion:
         """
         _, eigenvectors = np.linalg.eigh(matrices)
         return np.asarray(eigenvectors[..., :, -1], dtype=np.float64)
+
+    @staticmethod
+    def trace_maximizers(matrices: FloatArray) -> FloatArray:
+        """
+        Return the unit quaternion of the rotation ``R`` maximizing ``trace(Rᵀ B)`` for each ``B``.
+
+        This is the rotation closest to ``B`` in the Frobenius norm. It solves
+        Davenport's q-method: ``trace(R(q)ᵀ B) = qᵀ K q`` for a symmetric 4×4 matrix
+        ``K`` built linearly from ``B``, so the optimum is the dominant eigenvector of
+        ``K``.
+
+        Parameters
+        ----------
+        matrices : FloatArray
+            Matrices ``B`` with shape (..., 3, 3).
+
+        Returns
+        -------
+        FloatArray
+            Unit quaternions with shape (..., 4), of either sign.
+        """
+        b00, b01, b02 = matrices[..., 0, 0], matrices[..., 0, 1], matrices[..., 0, 2]
+        b10, b11, b12 = matrices[..., 1, 0], matrices[..., 1, 1], matrices[..., 1, 2]
+        b20, b21, b22 = matrices[..., 2, 0], matrices[..., 2, 1], matrices[..., 2, 2]
+        davenport = np.empty((*matrices.shape[:-2], 4, 4), dtype=np.float64)
+        davenport[..., 0, 0] = b00 + b11 + b22
+        davenport[..., 1, 1] = b00 - b11 - b22
+        davenport[..., 2, 2] = -b00 + b11 - b22
+        davenport[..., 3, 3] = -b00 - b11 + b22
+        davenport[..., 0, 1] = davenport[..., 1, 0] = b21 - b12
+        davenport[..., 0, 2] = davenport[..., 2, 0] = b02 - b20
+        davenport[..., 0, 3] = davenport[..., 3, 0] = b10 - b01
+        davenport[..., 1, 2] = davenport[..., 2, 1] = b01 + b10
+        davenport[..., 1, 3] = davenport[..., 3, 1] = b02 + b20
+        davenport[..., 2, 3] = davenport[..., 3, 2] = b12 + b21
+        return UnitQuaternion.dominant_eigenvectors(davenport)

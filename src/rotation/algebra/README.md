@@ -8,9 +8,11 @@ Closed-form kernels of SO(3) on raw NumPy stacks of shape (..., 3), (..., 4), or
 
 | Component | Description |
 |-----------|-------------|
-| [exponential_map.py](./exponential_map.py) | `ExponentialMap`, the exponential and logarithm between rotation vectors, matrices, and quaternions. |
-| [unit_quaternion.py](./unit_quaternion.py) | `UnitQuaternion`, Hamilton products, conversions to and from matrices, angles, and dominant eigenvectors. |
-| [special_orthogonal.py](./special_orthogonal.py) | `SpecialOrthogonalMatrix`, validation, determinants, angles, and rotations fitted to approximate matrices. |
+| [exponential_map.py](./exponential_map.py) | `ExponentialMap`, the exponential and logarithm between rotation vectors, matrices, and quaternions, and the left and right Jacobians with their inverses. |
+| [rodrigues_coefficients.py](./rodrigues_coefficients.py) | `RodriguesCoefficients`, the angle-dependent coefficients of those formulas, free of cancellation near zero. |
+| [unit_quaternion.py](./unit_quaternion.py) | `UnitQuaternion`, Hamilton products, conversions to and from matrices, angles, and Davenport's eigenvector solution. |
+| [special_orthogonal.py](./special_orthogonal.py) | `SpecialOrthogonalMatrix`, validation, determinants, angles, and the nearest rotations to approximate matrices. |
+| [nearest_rotation_solver.py](./nearest_rotation_solver.py) | `NearestRotationSolver`, the solvers of the nearest rotation to a matrix. |
 | [shortest_arc.py](./shortest_arc.py) | `ShortestArc`, the smallest rotation between two directions. |
 | [skew_symmetric.py](./skew_symmetric.py) | `SkewSymmetricMatrix`, the hat and vee maps. |
 

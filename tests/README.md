@@ -15,8 +15,10 @@ Pytest suite for the `rotation` package.
 | [test_single_rotation.py](./test_single_rotation.py) | Tests for the operations every single rotation shares. |
 | [test_batch_rotation.py](./test_batch_rotation.py) | Tests for the batch classes. |
 | [test_estimation.py](./test_estimation.py) | Tests for random sampling, vector alignment, and mean rotations. |
-| [test_alignment.py](./test_alignment.py) | Tests for vector alignment, including degenerate configurations. |
-| [test_exponential_map.py](./test_exponential_map.py) | Tests for the exponential map, its logarithm, and quaternion kernels. |
+| [test_alignment.py](./test_alignment.py) | Tests for both vector alignment solvers, degenerate configurations, batched alignment, and shortest arcs. |
+| [test_averaging.py](./test_averaging.py) | Tests for the chordal and geodesic means under both norms and their convergence criteria. |
+| [test_exponential_map.py](./test_exponential_map.py) | Tests for the exponential map, its logarithm, its Jacobians, their coefficients, and quaternion kernels. |
+| [test_derivatives_and_interpolation.py](./test_derivatives_and_interpolation.py) | Tests for derivatives of rotated vectors, rotation vector Jacobians, slerp, powers, and nearest rotations to matrices. |
 | [test_evaluation_paths.py](./test_evaluation_paths.py) | Tests that the small-stack and long-stack evaluation paths of the kernels agree, including on edge inputs, and for the containers' cached values. |
 | [test_construction_and_inputs.py](./test_construction_and_inputs.py) | Tests that derived rotations skip validation, and for indexing, input checks, alignment at extreme scales, and output memory layout. |
 | [test_skew_symmetric.py](./test_skew_symmetric.py) | Tests for the hat and vee maps. |

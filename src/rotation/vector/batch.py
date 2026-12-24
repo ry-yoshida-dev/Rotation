@@ -1,16 +1,17 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import cached_property
 from typing import ClassVar, Self, override
 
 import numpy as np
 import numpy.typing as npt
 from array_type import FloatArray
 
-from ..algebra import SkewSymmetricMatrix
+from ..algebra import ExponentialMap, SkewSymmetricMatrix
 from ..arithmetic import RotationArithmetic
 from ..batch import BatchRotation
-from ..utils import to_readonly_array, vector_norms
+from ..utils import as_readonly, to_readonly_array, vector_norms
 from .arithmetic import RotationVectorArithmetic
 from .single import RotationVector
 
@@ -124,6 +125,42 @@ class RotationVectors(BatchRotation[RotationVector]):
         if np.any(np.isclose(lengths, 0.0)):
             raise ValueError("The axis of the identity rotation is undefined.")
         return self.value / lengths[:, np.newaxis]
+
+    @cached_property
+    def left_jacobians(self) -> FloatArray:
+        """
+        Return the left Jacobian ``J_l(ω)`` of the exponential map at each vector, with shape (N, 3, 3).
+
+        See ``RotationVector.left_jacobian``.
+        """
+        return as_readonly(ExponentialMap.left_jacobians(self.value))
+
+    @cached_property
+    def right_jacobians(self) -> FloatArray:
+        """
+        Return the right Jacobian ``J_r(ω) = J_l(ω)ᵀ`` at each vector, with shape (N, 3, 3).
+
+        See ``RotationVector.right_jacobian``.
+        """
+        return as_readonly(ExponentialMap.right_jacobians(self.value))
+
+    @cached_property
+    def inverse_left_jacobians(self) -> FloatArray:
+        """
+        Return ``J_l(ω)⁻¹`` at each vector in closed form, with shape (N, 3, 3).
+
+        See ``RotationVector.inverse_left_jacobian``.
+        """
+        return as_readonly(ExponentialMap.inverse_left_jacobians(self.value))
+
+    @cached_property
+    def inverse_right_jacobians(self) -> FloatArray:
+        """
+        Return ``J_r(ω)⁻¹`` at each vector in closed form, with shape (N, 3, 3).
+
+        See ``RotationVector.inverse_right_jacobian``.
+        """
+        return as_readonly(ExponentialMap.inverse_right_jacobians(self.value))
 
     @override
     def _single_with_value(self, value: FloatArray) -> RotationVector:

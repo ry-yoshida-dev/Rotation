@@ -11,11 +11,17 @@ from array_type import FloatArray
 
 import rotation
 from rotation import (
+    ExponentialMap,
     Quaternions,
+    ResidualNorm,
+    RotationDistance,
     RotationMatrices,
     RotationMatrix,
     RotationVector,
     RotationVectors,
+    ShortestArc,
+    SpecialOrthogonalMatrix,
+    UnitQuaternion,
 )
 from rotation._polynomial import (
     BILINEAR_TENSOR_ROWS,
@@ -23,12 +29,6 @@ from rotation._polynomial import (
     BilinearMap,
     QuadraticMap,
     QuaternionPolynomials,
-)
-from rotation.algebra import (
-    ExponentialMap,
-    ShortestArc,
-    SpecialOrthogonalMatrix,
-    UnitQuaternion,
 )
 from rotation.utils import CHUNK_ROWS
 
@@ -363,6 +363,14 @@ class TestEdgeInputPolicy:
 
 
 class TestContainers:
+    def test_rotation_averager_is_exported_at_the_top_level(self) -> None:
+        """
+        Verify the public import path of the averager ABC.
+
+        Output: the same class as rotation.estimation.RotationAverager.
+        """
+        assert rotation.RotationAverager is rotation.estimation.RotationAverager
+
     def test_mean_normalizes_loosely_normalized_quaternions(self) -> None:
         """
         Verify the mean of quaternions whose norms deviate within the accepted 1e-6.
@@ -373,7 +381,11 @@ class TestContainers:
         loose = quaternions * (1.0 + np.linspace(-1e-6, 1e-6, 50))[:, np.newaxis]
         expected = Quaternions(value=quaternions, format=rotation.QuaternionFormat.WXYZ)
         actual = Quaternions(value=loose, format=rotation.QuaternionFormat.WXYZ)
-        assert actual.mean().angle_to(expected.mean()) < 1e-12
+        for distance in RotationDistance:
+            for norm in ResidualNorm:
+                actual_mean = actual.mean(distance=distance, norm=norm)
+                expected_mean = expected.mean(distance=distance, norm=norm)
+                assert actual_mean.angle_to(expected_mean) < 1e-12
 
     def test_mean_of_a_long_batch_matches_the_short_batch_form(self) -> None:
         """

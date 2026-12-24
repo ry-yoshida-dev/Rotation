@@ -5,7 +5,12 @@ import numpy as np
 from array_type import FloatArray
 
 from .._polynomial import RingElement
-from ..algebra import ShortestArc, SpecialOrthogonalMatrix, UnitQuaternion
+from ..algebra import (
+    NearestRotationSolver,
+    ShortestArc,
+    SpecialOrthogonalMatrix,
+    UnitQuaternion,
+)
 from ..utils import dot_products, matrix_vector_products, row_slices, vector_norms
 
 
@@ -55,6 +60,7 @@ class VectorAlignment:
         sources: FloatArray,
         targets: FloatArray,
         weights: FloatArray,
+        solver: NearestRotationSolver,
         degeneracy_tolerance: float,
     ) -> FloatArray:
         """
@@ -68,6 +74,8 @@ class VectorAlignment:
             Vectors after the rotation with shape (..., M, 3).
         weights : FloatArray
             Non-negative weights with shape (..., M).
+        solver : NearestRotationSolver
+            Decomposition that finds the rotation closest to ``B``.
         degeneracy_tolerance : float
             Relative size below which the second singular value of ``B`` (rank 1)
             or ``B`` itself (rank 0) counts as zero, measured against the largest
@@ -87,7 +95,7 @@ class VectorAlignment:
         squared_norms = invariants[0] + invariants[1] + invariants[2]
         # The cofactors are the 2×2 minors, so their norm is about σ1 σ2 against |B|² ≈ σ1².
         is_collinear = np.sqrt(invariants[3]) <= degeneracy_tolerance * squared_norms
-        rotations = SpecialOrthogonalMatrix.project_by_svd(profiles)
+        rotations = SpecialOrthogonalMatrix.nearest(profiles, solver)
         if not np.any(is_collinear):
             return rotations
         scales = dot_products(weights, vector_norms(sources) * vector_norms(targets))

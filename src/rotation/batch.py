@@ -8,9 +8,16 @@ import numpy as np
 import numpy.typing as npt
 from array_type import BoolArray, FloatArray, IntegerArray
 
-from .estimation import ChordalL2RotationAverager
+from .algebra import NearestRotationSolver, ShortestArc
+from .estimation import (
+    DEFAULT_CONVERGENCE_CRITERIA,
+    ConvergenceCriteria,
+    ResidualNorm,
+    RotationDistance,
+    VectorAlignment,
+)
 from .representation import RotationRepresentation
-from .single import SingleRotation
+from .single import DEGENERACY_TOLERANCE, SingleRotation
 from .validation import InputValidation
 
 _SingleRotationT = TypeVar("_SingleRotationT", bound=SingleRotation, covariant=True)
@@ -92,22 +99,97 @@ class BatchRotation(RotationRepresentation, ABC, Generic[_SingleRotationT]):
         """
         return cls._from_layout(cls._random_layout(count, generator))
 
+    @classmethod
+    def align_vectors(
+        cls,
+        sources: npt.ArrayLike,
+        targets: npt.ArrayLike,
+        weights: npt.ArrayLike | None = None,
+        *,
+        solver: NearestRotationSolver = NearestRotationSolver.SVD,
+        degeneracy_tolerance: float = DEGENERACY_TOLERANCE,
+    ) -> Self:
+        """
+        Estimate N rotations at once, each best mapping its ``sources`` onto its ``targets``.
+
+        Each problem is solved as ``SingleRotation.align_vectors`` solves one,
+        including the choice of the smallest optimal rotation for collinear pairs.
+
+        Parameters
+        ----------
+        sources : array_like
+            Vectors before the rotations, with shape (N, M, 3).
+        targets : array_like
+            Corresponding vectors after the rotations, with shape (N, M, 3).
+        weights : array_like or None, default None
+            Non-negative weights with shape (N, M), each row with a positive weight.
+            ``None`` weighs every pair equally.
+        solver : NearestRotationSolver, default NearestRotationSolver.SVD
+            Decomposition that finds the optimal rotations: SVD is the
+            Kabsch–Umeyama method and QUATERNION is Horn's.
+        degeneracy_tolerance : float, default 1e-10
+            Ratio of the second to the largest singular value of an attitude profile
+            matrix below which its pairs count as collinear; finite and non-negative.
+
+        Raises
+        ------
+        ValueError
+            If ``sources`` and ``targets`` do not have the same shape (N, M, 3) with
+            M >= 1 or are not finite, if ``weights`` does not have shape (N, M), is
+            negative or non-finite, or has a row of zeros, or if
+            ``degeneracy_tolerance`` is negative or not finite.
+        """
+        return cls._from_layout(
+            cls._aligned_layout(sources, targets, weights, solver, degeneracy_tolerance)
+        )
+
+    @classmethod
+    def between_vectors(cls, sources: npt.ArrayLike, targets: npt.ArrayLike) -> Self:
+        """
+        Create, for each pair, the smallest rotation that turns the source direction into the target direction.
+
+        See ``SingleRotation.between_vectors`` for the choice of axis.
+
+        Parameters
+        ----------
+        sources : array_like
+            Directions before the rotations with shape (N, 3), of non-zero length.
+        targets : array_like
+            Directions after the rotations with shape (N, 3), of non-zero length.
+
+        Raises
+        ------
+        ValueError
+            If ``sources`` or ``targets`` does not have shape (N, 3), is not finite,
+            or has a zero row, or if they have different lengths.
+        """
+        return cls._from_layout(cls._arc_layout(sources, targets))
+
     def mean(
         self,
         weights: npt.ArrayLike | None = None,
+        distance: RotationDistance = RotationDistance.CHORDAL,
+        norm: ResidualNorm = ResidualNorm.L2,
+        criteria: ConvergenceCriteria = DEFAULT_CONVERGENCE_CRITERIA,
     ) -> _SingleRotationT:
         """
-        Return the mean rotation, which minimizes the weighted sum of squared chordal distances.
+        Return the rotation minimizing the weighted ``norm`` of its ``distance`` to every rotation.
 
-        The chordal distance is the Frobenius distance between rotation matrices, and
-        the mean is computed in closed form. For rotations spread less than about 90°
-        apart, it is close to the geodesic mean.
+        The default, the chordal L2 mean, minimizes the weighted sum of squared
+        Frobenius distances between rotation matrices in closed form. For rotations
+        spread less than about 90° apart, it is close to the geodesic mean.
 
         Parameters
         ----------
         weights : array_like or None, default None
             Non-negative weight of each rotation with shape (N,). ``None`` weighs
             every rotation equally.
+        distance : RotationDistance, default RotationDistance.CHORDAL
+            Distance between the mean and each rotation.
+        norm : ResidualNorm, default ResidualNorm.L2
+            Norm of the distances: L2 for the mean, L1 for the median.
+        criteria : ConvergenceCriteria, default ConvergenceCriteria()
+            When an iterative estimate stops. The chordal L2 mean ignores it.
 
         Raises
         ------
@@ -118,7 +200,8 @@ class BatchRotation(RotationRepresentation, ABC, Generic[_SingleRotationT]):
         if len(self) == 0:
             raise ValueError("The mean of an empty batch is undefined.")
         weight_array = InputValidation.weights(weights, (len(self),))
-        mean = ChordalL2RotationAverager().average(self._unit_wxyz, weight_array)
+        averager = distance.create_averager(norm, criteria)
+        mean = averager.average(self._unit_wxyz, weight_array)
         layout = self._arithmetic.from_wxyz(mean)
         return self._single_with_value(self._value_from_layout(layout))
 
@@ -184,6 +267,38 @@ class BatchRotation(RotationRepresentation, ABC, Generic[_SingleRotationT]):
             If ``other`` is a batch of a different length.
         """
         return self.angles_to(other) <= atol
+
+    def slerp(
+        self,
+        other: SingleRotation | BatchRotation[SingleRotation],
+        fractions: npt.ArrayLike,
+    ) -> Self:
+        """
+        Return the rotations a fraction of the way along the shortest geodesic from each rotation to ``other``.
+
+        Each result is ``r ∘ (r⁻¹ ∘ o) ** f``; see ``SingleRotation.slerp``.
+
+        Parameters
+        ----------
+        other : SingleRotation or BatchRotation
+            One rotation, the end of every geodesic, or a batch of the same length,
+            paired element by element.
+        fractions : array_like
+            One position for every geodesic, or one per rotation with shape (N,).
+
+        Raises
+        ------
+        ValueError
+            If ``other`` is a batch of a different length, or ``fractions`` is
+            neither a scalar nor a shape (N,) array, or is not finite.
+        """
+        self._check_pairable(other)
+        fraction_array = InputValidation.finite(fractions, "fractions")
+        if fraction_array.shape not in ((), (len(self),)):
+            raise ValueError(
+                f"Invalid fractions: must be a scalar or a shape ({len(self)},) array, got shape {fraction_array.shape}."
+            )
+        return self._with_layout(self._interpolated_layout(other, fraction_array))
 
     def __matmul__(self, other: SingleRotation | BatchRotation[SingleRotation]) -> Self:
         """
@@ -264,6 +379,33 @@ class BatchRotation(RotationRepresentation, ABC, Generic[_SingleRotationT]):
     def _random_layout(cls, count: int, generator: np.random.Generator) -> FloatArray:
         cls._check_count(count)
         return cls._arithmetic.from_wxyz(cls._random_wxyz(generator, (count,)))
+
+    @classmethod
+    def _aligned_layout(
+        cls,
+        sources: npt.ArrayLike,
+        targets: npt.ArrayLike,
+        weights: npt.ArrayLike | None,
+        solver: NearestRotationSolver,
+        degeneracy_tolerance: float,
+    ) -> FloatArray:
+        source_array, target_array = InputValidation.correspondences(
+            sources, targets, 3
+        )
+        weight_array = InputValidation.weights(weights, source_array.shape[:2])
+        tolerance = InputValidation.tolerance(
+            degeneracy_tolerance, "degeneracy_tolerance"
+        )
+        matrices = VectorAlignment.solve(
+            source_array, target_array, weight_array, solver, tolerance
+        )
+        return cls._arithmetic.from_rotation_matrices(matrices)
+
+    @classmethod
+    def _arc_layout(cls, sources: npt.ArrayLike, targets: npt.ArrayLike) -> FloatArray:
+        source_array, target_array = InputValidation.directions(sources, targets, 2)
+        quaternions = ShortestArc.to_wxyz(source_array, target_array)
+        return cls._arithmetic.from_wxyz(quaternions)
 
     @staticmethod
     def _check_count(count: int) -> None:

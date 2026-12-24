@@ -9,9 +9,9 @@ import numpy as np
 import numpy.typing as npt
 from array_type import FloatArray
 
-from ..algebra import UnitQuaternion
+from ..algebra import NearestRotationSolver, UnitQuaternion
 from ..arithmetic import RotationArithmetic
-from ..single import SingleRotation
+from ..single import DEGENERACY_TOLERANCE, SingleRotation
 from ..utils import as_readonly, to_readonly_array
 from .arithmetic import QuaternionArithmetic
 from .format import QuaternionFormat
@@ -147,6 +147,9 @@ class Quaternion(SingleRotation):
         targets: npt.ArrayLike,
         weights: npt.ArrayLike | None = None,
         format: QuaternionFormat = QuaternionFormat.WXYZ,
+        *,
+        solver: NearestRotationSolver = NearestRotationSolver.SVD,
+        degeneracy_tolerance: float = DEGENERACY_TOLERANCE,
     ) -> Self:
         """
         Estimate the rotation that best maps ``sources`` onto ``targets``.
@@ -164,13 +167,53 @@ class Quaternion(SingleRotation):
             pair equally.
         format : QuaternionFormat, default QuaternionFormat.WXYZ
             Order of the components of the result.
+        solver : NearestRotationSolver, default NearestRotationSolver.SVD
+            Decomposition that finds the optimal rotation: SVD is the Kabsch–Umeyama
+            method and QUATERNION is Horn's.
+        degeneracy_tolerance : float, default 1e-10
+            Ratio of the second to the largest singular value of the attitude
+            profile matrix below which the pairs count as collinear; finite and
+            non-negative.
 
         Raises
         ------
         ValueError
-            If the shapes or weights are invalid.
+            If the shapes, weights, or ``degeneracy_tolerance`` are invalid.
         """
-        return cls._from_layout(cls._aligned_layout(sources, targets, weights), format)
+        layout = cls._aligned_layout(
+            sources, targets, weights, solver, degeneracy_tolerance
+        )
+        return cls._from_layout(layout, format)
+
+    @classmethod
+    @override
+    def between_vectors(
+        cls,
+        source: npt.ArrayLike,
+        target: npt.ArrayLike,
+        format: QuaternionFormat = QuaternionFormat.WXYZ,
+    ) -> Self:
+        """
+        Create the smallest rotation that turns the direction of ``source`` into that of ``target``.
+
+        See ``SingleRotation.between_vectors`` for the choice of axis.
+
+        Parameters
+        ----------
+        source : array_like
+            Direction before the rotation with shape (3,), of any non-zero length.
+        target : array_like
+            Direction after the rotation with shape (3,), of any non-zero length.
+        format : QuaternionFormat, default QuaternionFormat.WXYZ
+            Order of the components of the result.
+
+        Raises
+        ------
+        ValueError
+            If ``source`` or ``target`` does not have shape (3,), is not finite, or
+            has zero length.
+        """
+        return cls._from_layout(cls._arc_layout(source, target), format)
 
     def with_format(self, format: QuaternionFormat) -> Self:
         """

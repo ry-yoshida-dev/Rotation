@@ -8,14 +8,15 @@ Immutable rotations in SO(3) as matrices, rotation vectors, and quaternions, sin
 
 | Component | Description |
 |-----------|-------------|
-| [representation.py](./representation.py) | `RotationRepresentation`, the operations every representation shares: array forms, inverse, powers, and applying to vectors. |
-| [single.py](./single.py) | `SingleRotation`, one rotation: conversion, identity, random sampling, vector alignment, composition, angles, and comparison. |
+| [representation.py](./representation.py) | `RotationRepresentation`, the operations every representation shares: array forms, inverse, powers, applying to vectors, and its derivatives. |
+| [single.py](./single.py) | `SingleRotation`, one rotation: conversion, identity, random sampling, vector alignment, shortest arcs, composition, angles, interpolation, and comparison. |
 | [batch.py](./batch.py) | `BatchRotation`, N rotations: the same operations vectorized, plus means, indexing, and iteration. |
 | [arithmetic.py](./arithmetic.py) | `RotationArithmetic`, the closed-form arithmetic of one representation's arrays, shared by its single and batch classes. |
 | [array_form.py](./array_form.py) | `ArrayForm`, the array forms a rotation can take. |
 | [validation.py](./validation.py) | `InputValidation`, checks of caller-supplied arrays and scalars. |
+| [perturbation.py](./perturbation.py) | `Perturbation`, how a small vector perturbs a rotation for derivatives. |
 | [matrix](./matrix/README.md) | Rotation matrices. |
-| [vector](./vector/README.md) | Rotation vectors (axis–angle). |
+| [vector](./vector/README.md) | Rotation vectors (axis–angle) and the Jacobians of the exponential map at them. |
 | [quaternion](./quaternion/README.md) | Unit quaternions and their component order. |
 | [algebra](./algebra/README.md) | Array-level kernels of SO(3): exponential map, quaternions, matrix checks and nearest rotations, shortest arcs. |
 | [_polynomial](./_polynomial/README.md) | Private polynomial formulas and their evaluation on stacks. |

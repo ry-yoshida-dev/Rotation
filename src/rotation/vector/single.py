@@ -1,17 +1,18 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import cached_property
 from typing import ClassVar, Self
 
 import numpy as np
 import numpy.typing as npt
 from array_type import FloatArray
 
-from ..algebra import SkewSymmetricMatrix
+from ..algebra import ExponentialMap, SkewSymmetricMatrix
 from ..arithmetic import RotationArithmetic
 from ..matrix import RotationMatrix
 from ..single import SingleRotation
-from ..utils import to_readonly_array
+from ..utils import as_readonly, to_readonly_array
 from .arithmetic import RotationVectorArithmetic
 
 
@@ -150,3 +151,45 @@ class RotationVector(SingleRotation):
         if np.isclose(length, 0.0):
             raise ValueError("The axis of the identity rotation is undefined.")
         return self.value / length
+
+    @cached_property
+    def left_jacobian(self) -> FloatArray:
+        """
+        Return the left Jacobian ``J_l(ω)`` of the exponential map at this vector, with shape (3, 3).
+
+        A small change ``δ`` of the vector changes the rotation by
+        ``exp(ω + δ) ≈ exp(J_l(ω) δ) exp(ω)``.
+        """
+        return as_readonly(ExponentialMap.left_jacobians(self.value))
+
+    @cached_property
+    def right_jacobian(self) -> FloatArray:
+        """
+        Return the right Jacobian ``J_r(ω) = J_l(ω)ᵀ`` of the exponential map, with shape (3, 3).
+
+        A small change ``δ`` of the vector changes the rotation by
+        ``exp(ω + δ) ≈ exp(ω) exp(J_r(ω) δ)``.
+        """
+        return as_readonly(ExponentialMap.right_jacobians(self.value))
+
+    @cached_property
+    def inverse_left_jacobian(self) -> FloatArray:
+        """
+        Return ``J_l(ω)⁻¹`` in closed form, with shape (3, 3).
+
+        It maps a small left perturbation ``exp(δ) R`` to the change of the rotation
+        vector, ``log(exp(δ) exp(ω)) ≈ ω + J_l(ω)⁻¹ δ``. It is not finite at nonzero
+        multiples of 2π.
+        """
+        return as_readonly(ExponentialMap.inverse_left_jacobians(self.value))
+
+    @cached_property
+    def inverse_right_jacobian(self) -> FloatArray:
+        """
+        Return ``J_r(ω)⁻¹`` in closed form, with shape (3, 3).
+
+        It maps a small right perturbation ``R exp(δ)`` to the change of the rotation
+        vector, ``log(exp(ω) exp(δ)) ≈ ω + J_r(ω)⁻¹ δ``. It is not finite at nonzero
+        multiples of 2π.
+        """
+        return as_readonly(ExponentialMap.inverse_right_jacobians(self.value))

@@ -9,10 +9,10 @@ import numpy as np
 import numpy.typing as npt
 from array_type import FloatArray
 
-from ..algebra import UnitQuaternion
+from ..algebra import NearestRotationSolver, UnitQuaternion
 from ..arithmetic import RotationArithmetic
 from ..batch import BatchRotation
-from ..single import SingleRotation
+from ..single import DEGENERACY_TOLERANCE, SingleRotation
 from ..utils import as_readonly, to_readonly_array, vector_norms
 from .arithmetic import QuaternionArithmetic
 from .format import QuaternionFormat
@@ -196,6 +196,80 @@ class Quaternions(BatchRotation[Quaternion]):
             If ``count`` is negative.
         """
         return cls._from_layout(cls._random_layout(count, generator), format)
+
+    @classmethod
+    @override
+    def align_vectors(
+        cls,
+        sources: npt.ArrayLike,
+        targets: npt.ArrayLike,
+        weights: npt.ArrayLike | None = None,
+        format: QuaternionFormat = QuaternionFormat.WXYZ,
+        *,
+        solver: NearestRotationSolver = NearestRotationSolver.SVD,
+        degeneracy_tolerance: float = DEGENERACY_TOLERANCE,
+    ) -> Self:
+        """
+        Estimate N rotations at once, each best mapping its ``sources`` onto its ``targets``.
+
+        See ``BatchRotation.align_vectors`` for the method.
+
+        Parameters
+        ----------
+        sources : array_like
+            Vectors before the rotations, with shape (N, M, 3).
+        targets : array_like
+            Corresponding vectors after the rotations, with shape (N, M, 3).
+        weights : array_like or None, default None
+            Non-negative weights with shape (N, M). ``None`` weighs every pair
+            equally.
+        format : QuaternionFormat, default QuaternionFormat.WXYZ
+            Order of the components of the result.
+        solver : NearestRotationSolver, default NearestRotationSolver.SVD
+            Decomposition that finds the optimal rotations: SVD is the
+            Kabsch–Umeyama method and QUATERNION is Horn's.
+        degeneracy_tolerance : float, default 1e-10
+            Ratio of the second to the largest singular value of an attitude profile
+            matrix below which its pairs count as collinear; finite and non-negative.
+
+        Raises
+        ------
+        ValueError
+            If the shapes, weights, or ``degeneracy_tolerance`` are invalid.
+        """
+        layout = cls._aligned_layout(
+            sources, targets, weights, solver, degeneracy_tolerance
+        )
+        return cls._from_layout(layout, format)
+
+    @classmethod
+    @override
+    def between_vectors(
+        cls,
+        sources: npt.ArrayLike,
+        targets: npt.ArrayLike,
+        format: QuaternionFormat = QuaternionFormat.WXYZ,
+    ) -> Self:
+        """
+        Create, for each pair, the smallest rotation that turns the source direction into the target direction.
+
+        See ``SingleRotation.between_vectors`` for the choice of axis.
+
+        Parameters
+        ----------
+        sources : array_like
+            Directions before the rotations with shape (N, 3), of non-zero length.
+        targets : array_like
+            Directions after the rotations with shape (N, 3), of non-zero length.
+        format : QuaternionFormat, default QuaternionFormat.WXYZ
+            Order of the components of the result.
+
+        Raises
+        ------
+        ValueError
+            If ``sources`` or ``targets`` is invalid.
+        """
+        return cls._from_layout(cls._arc_layout(sources, targets), format)
 
     def with_format(self, format: QuaternionFormat) -> Self:
         """

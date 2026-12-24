@@ -90,6 +90,48 @@ class InputValidation:
         return source_array, target_array
 
     @staticmethod
+    def directions(
+        sources: npt.ArrayLike, targets: npt.ArrayLike, ndim: int
+    ) -> tuple[FloatArray, FloatArray]:
+        """
+        Return finite, non-zero directions with shape (3,), or (N, 3) for ``ndim`` 2.
+
+        Parameters
+        ----------
+        sources : array_like
+            Directions before the rotation.
+        targets : array_like
+            Directions after the rotation, with the shape of ``sources``.
+        ndim : int
+            Expected number of axes, 1 for one pair and 2 for a stack.
+
+        Raises
+        ------
+        ValueError
+            If a shape differs from the expected one or from the other, or a
+            direction is not finite or has zero length.
+        """
+        source_array = np.asarray(sources, dtype=np.float64)
+        target_array = np.asarray(targets, dtype=np.float64)
+        expected = "(3,)" if ndim == 1 else "(N, 3)"
+        for name, array in (("source", source_array), ("target", target_array)):
+            if array.ndim != ndim or array.shape[-1] != 3:
+                raise ValueError(
+                    f"Invalid {name} directions: must be a shape {expected} array, got shape {array.shape}."
+                )
+            if not np.isfinite(array).all():
+                raise ValueError(f"Invalid {name} directions: must be finite.")
+            if np.any(np.max(np.abs(array), axis=-1) <= 0.0):
+                raise ValueError(
+                    f"Invalid {name} directions: must have non-zero length."
+                )
+        if target_array.shape != source_array.shape:
+            raise ValueError(
+                f"Invalid target directions: must have the shape of the sources {source_array.shape}, got shape {target_array.shape}."
+            )
+        return source_array, target_array
+
+    @staticmethod
     def weights(weights: npt.ArrayLike | None, shape: tuple[int, ...]) -> FloatArray:
         """
         Return finite, non-negative weights with ``shape``, each row along the last axis with a positive weight.
@@ -123,6 +165,30 @@ class InputValidation:
         return array
 
     @staticmethod
+    def tolerance(value: float, name: str) -> float:
+        """
+        Return a tolerance that is finite and non-negative.
+
+        Parameters
+        ----------
+        value : float
+            Tolerance to check.
+        name : str
+            Name of the argument, for the error message.
+
+        Raises
+        ------
+        ValueError
+            If ``value`` is negative, infinite, or NaN.
+        """
+        tolerance = float(value)
+        if not (math.isfinite(tolerance) and tolerance >= 0.0):
+            raise ValueError(
+                f"Invalid {name}: must be finite and non-negative, got {tolerance}."
+            )
+        return tolerance
+
+    @staticmethod
     def finite_scalar(value: float, name: str) -> float:
         """
         Return a number that is finite, as a float.
@@ -143,3 +209,25 @@ class InputValidation:
         if not math.isfinite(number):
             raise ValueError(f"Invalid {name}: must be finite, got {number}.")
         return number
+
+    @staticmethod
+    def finite(values: npt.ArrayLike, name: str) -> FloatArray:
+        """
+        Return numbers that are all finite.
+
+        Parameters
+        ----------
+        values : array_like
+            Scalar or array to check.
+        name : str
+            Name of the argument, for the error message.
+
+        Raises
+        ------
+        ValueError
+            If a value is infinite or NaN.
+        """
+        array = np.asarray(values, dtype=np.float64)
+        if not np.isfinite(array).all():
+            raise ValueError(f"Invalid {name}: must be finite, got {array}.")
+        return array

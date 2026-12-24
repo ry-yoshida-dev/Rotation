@@ -3,6 +3,7 @@ from array_type import FloatArray
 
 from .._polynomial import QUADRATIC_TENSOR_ROWS
 from ..utils import SMALLEST_LENGTH
+from .rodrigues_coefficients import RodriguesCoefficients
 from .unit_quaternion import UnitQuaternion
 
 _REDUCTION_THRESHOLD = np.pi * (1.0 + 8.0 * np.finfo(np.float64).eps)
@@ -186,3 +187,112 @@ class ExponentialMap:
         return np.where(
             is_long[..., np.newaxis], scales[..., np.newaxis] * vectors, vectors
         )
+
+    @staticmethod
+    def left_jacobians(vectors: FloatArray) -> FloatArray:
+        """
+        Return the left Jacobian ``J_l(ω)`` of the exponential map at each rotation vector.
+
+        ``J_l(ω) = (sin θ / θ) I + ((1 - cos θ) / θ²) [ω]× + ((θ - sin θ) / θ³) ω ωᵀ``.
+        It also maps a rotation vector to the translation part of the SE(3) exponential.
+
+        Parameters
+        ----------
+        vectors : FloatArray
+            Rotation vectors with shape (..., 3).
+
+        Returns
+        -------
+        FloatArray
+            Jacobians with shape (..., 3, 3).
+        """
+        angles = ExponentialMap.angles(vectors)
+        return ExponentialMap._combine(
+            vectors,
+            RodriguesCoefficients.sine_ratio(angles),
+            RodriguesCoefficients.cosine_ratio(angles),
+            RodriguesCoefficients.sine_remainder_ratio(angles),
+        )
+
+    @staticmethod
+    def right_jacobians(vectors: FloatArray) -> FloatArray:
+        """
+        Return the right Jacobian ``J_r(ω) = J_l(-ω) = J_l(ω)ᵀ`` at each rotation vector.
+
+        Parameters
+        ----------
+        vectors : FloatArray
+            Rotation vectors with shape (..., 3).
+
+        Returns
+        -------
+        FloatArray
+            Jacobians with shape (..., 3, 3).
+        """
+        return ExponentialMap.left_jacobians(-vectors)
+
+    @staticmethod
+    def inverse_left_jacobians(vectors: FloatArray) -> FloatArray:
+        """
+        Return the inverse of the left Jacobian at each rotation vector, in closed form.
+
+        ``J_l(ω)⁻¹ = (1 - θ² c) I - (1/2) [ω]× + c ω ωᵀ`` with
+        ``c = (1 - (θ/2) cot(θ/2)) / θ²``. It is singular at nonzero multiples of 2π,
+        where the result is not finite.
+
+        Parameters
+        ----------
+        vectors : FloatArray
+            Rotation vectors with shape (..., 3).
+
+        Returns
+        -------
+        FloatArray
+            Inverse Jacobians with shape (..., 3, 3).
+        """
+        angles = ExponentialMap.angles(vectors)
+        outer = RodriguesCoefficients.cotangent_ratio(angles)
+        return ExponentialMap._combine(
+            vectors, 1.0 - angles * angles * outer, np.full_like(angles, -0.5), outer
+        )
+
+    @staticmethod
+    def inverse_right_jacobians(vectors: FloatArray) -> FloatArray:
+        """
+        Return the inverse of the right Jacobian, ``J_r(ω)⁻¹ = J_l(-ω)⁻¹``, at each rotation vector.
+
+        Parameters
+        ----------
+        vectors : FloatArray
+            Rotation vectors with shape (..., 3).
+
+        Returns
+        -------
+        FloatArray
+            Inverse Jacobians with shape (..., 3, 3).
+        """
+        return ExponentialMap.inverse_left_jacobians(-vectors)
+
+    @staticmethod
+    def _combine(
+        vectors: FloatArray,
+        identity_scales: FloatArray,
+        skew_scales: FloatArray,
+        outer_scales: FloatArray,
+    ) -> FloatArray:
+        """Return ``a I + b [ω]× + c ω ωᵀ`` for per-vector scalars a, b, and c."""
+        x, y, z = vectors[..., 0], vectors[..., 1], vectors[..., 2]
+        bx, by, bz = skew_scales * x, skew_scales * y, skew_scales * z
+        cx, cy, cz = outer_scales * x, outer_scales * y, outer_scales * z
+        cxy, cxz, cyz = cx * y, cx * z, cy * z
+        matrices = np.empty((*vectors.shape[:-1], 3, 3), dtype=np.float64)
+        matrices[..., 0, 0] = identity_scales + cx * x
+        matrices[..., 0, 1] = cxy - bz
+        matrices[..., 0, 2] = cxz + by
+        matrices[..., 1, 0] = cxy + bz
+        matrices[..., 1, 1] = identity_scales + cy * y
+        matrices[..., 1, 2] = cyz - bx
+        matrices[..., 2, 0] = cxz - by
+        matrices[..., 2, 1] = cyz + bx
+        matrices[..., 2, 2] = identity_scales + cz * z
+        return matrices
