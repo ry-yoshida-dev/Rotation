@@ -15,6 +15,10 @@ Pytest suite for the `rotation` package.
 | [test_single_rotation.py](./test_single_rotation.py) | Tests for the operations every single rotation shares. |
 | [test_batch_rotation.py](./test_batch_rotation.py) | Tests for the batch classes. |
 | [test_estimation.py](./test_estimation.py) | Tests for random sampling, vector alignment, and mean rotations. |
+| [test_alignment.py](./test_alignment.py) | Tests for vector alignment, including degenerate configurations. |
+| [test_exponential_map.py](./test_exponential_map.py) | Tests for the exponential map, its logarithm, and quaternion kernels. |
+| [test_evaluation_paths.py](./test_evaluation_paths.py) | Tests that the small-stack and long-stack evaluation paths of the kernels agree, including on edge inputs, and for the containers' cached values. |
+| [test_construction_and_inputs.py](./test_construction_and_inputs.py) | Tests that derived rotations skip validation, and for indexing, input checks, alignment at extreme scales, and output memory layout. |
 | [test_skew_symmetric.py](./test_skew_symmetric.py) | Tests for the hat and vee maps. |
 | [test_rotation_matrix.py](./test_rotation_matrix.py) | Tests for `RotationMatrix`. |
 | [test_rotation_vector.py](./test_rotation_vector.py) | Tests for `RotationVector`. |

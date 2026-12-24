@@ -1,17 +1,18 @@
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
-from typing import Self, override
+from dataclasses import dataclass
+from typing import ClassVar, Self, override
 
 import numpy as np
 import numpy.typing as npt
 from array_type import FloatArray
-from scipy.spatial.transform import Rotation
 
+from ..algebra import SkewSymmetricMatrix
+from ..arithmetic import RotationArithmetic
 from ..batch import BatchRotation
 from ..utils import to_readonly_array, vector_norms
+from .arithmetic import RotationVectorArithmetic
 from .single import RotationVector
-from .skew_symmetric import SkewSymmetricMatrix
 
 
 @dataclass(frozen=True, eq=False)
@@ -35,6 +36,8 @@ class RotationVectors(BatchRotation[RotationVector]):
 
     value: FloatArray
 
+    _arithmetic: ClassVar[RotationArithmetic] = RotationVectorArithmetic()
+
     def __post_init__(self) -> None:
         """Validate the vectors and store a read-only float64 copy of them."""
         vectors = np.asarray(self.value, dtype=np.float64)
@@ -42,7 +45,7 @@ class RotationVectors(BatchRotation[RotationVector]):
             raise ValueError(
                 f"Invalid rotation vectors: must be a shape (N, 3) array, got shape {vectors.shape}."
             )
-        if not np.all(np.isfinite(vectors)):
+        if not np.isfinite(vectors).all():
             raise ValueError("Invalid rotation vectors: must be finite.")
         object.__setattr__(self, "value", to_readonly_array(vectors))
 
@@ -108,16 +111,6 @@ class RotationVectors(BatchRotation[RotationVector]):
         return SkewSymmetricMatrix.from_vectors(self.value)
 
     @property
-    @override
-    def angles(self) -> FloatArray:
-        """
-        Return the rotation angles in radians, the lengths of the stored vectors, with shape (N,).
-
-        Unlike other representations, they are not reduced to [0, π].
-        """
-        return vector_norms(self.value)
-
-    @property
     def axes(self) -> FloatArray:
         """
         Return the unit rotation axes with shape (N, 3).
@@ -134,27 +127,4 @@ class RotationVectors(BatchRotation[RotationVector]):
 
     @override
     def _single_with_value(self, value: FloatArray) -> RotationVector:
-        return RotationVector(value=value)
-
-    @property
-    @override
-    def rotation_vector(self) -> FloatArray:
-        """Return the stored vectors with shape (N, 3), whose lengths are not reduced to [0, π]."""
-        return self.value
-
-    @override
-    def _value_from_scipy(self, rotation: Rotation) -> FloatArray:
-        return rotation.as_rotvec().reshape(-1, 3)
-
-    @override
-    def _with_value(self, value: FloatArray) -> Self:
-        return replace(self, value=value)
-
-    @override
-    def _to_scipy(self) -> Rotation:
-        return Rotation.from_rotvec(np.array(self.value).reshape(-1, 3))
-
-    @classmethod
-    @override
-    def _from_scipy(cls, rotation: Rotation) -> Self:
-        return cls(value=rotation.as_rotvec().reshape(-1, 3))
+        return RotationVector._trusted({"value": value})

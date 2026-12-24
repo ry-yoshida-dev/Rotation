@@ -1,19 +1,25 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass, replace
-from typing import Self, override
+from dataclasses import dataclass
+from functools import cached_property
+from typing import ClassVar, Self, override
 
 import numpy as np
 import numpy.typing as npt
 from array_type import FloatArray
-from scipy.spatial.transform import Rotation
 
+from ..algebra import UnitQuaternion
+from ..arithmetic import RotationArithmetic
 from ..batch import BatchRotation
 from ..single import SingleRotation
-from ..utils import to_readonly_array, vector_norms
+from ..utils import as_readonly, to_readonly_array, vector_norms
+from .arithmetic import QuaternionArithmetic
 from .format import QuaternionFormat
-from .single import Quaternion
+from .single import NORM_TOLERANCE, Quaternion
+
+_UNIT_TOLERANCE = 8.0 * float(np.finfo(np.float64).eps)
+"""Deviation of norms from 1 within which quaternions count as normalized up to rounding."""
 
 
 @dataclass(frozen=True, eq=False)
@@ -42,15 +48,41 @@ class Quaternions(BatchRotation[Quaternion]):
     value: FloatArray
     format: QuaternionFormat
 
+    _arithmetic: ClassVar[RotationArithmetic] = QuaternionArithmetic()
+
     def __post_init__(self) -> None:
         """Validate the quaternions and store a read-only float64 copy of them."""
         components = Quaternions._as_components(self.value)
         norms = vector_norms(components)
-        if not np.allclose(norms, 1.0, atol=1e-6):
+        deviations: FloatArray = np.abs(norms - 1.0)
+        deviation = float(np.max(deviations)) if len(deviations) else 0.0
+        if not deviation <= NORM_TOLERANCE:
             raise ValueError(
                 f"Invalid quaternions: must be normalized, got norms {norms}."
             )
         object.__setattr__(self, "value", to_readonly_array(components))
+        # The norms are at hand, so the mean need not recompute them to skip normalization.
+        object.__setattr__(self, "_is_unit", deviation <= _UNIT_TOLERANCE)
+
+    @cached_property
+    def _is_unit(self) -> bool:
+        """Whether every quaternion is normalized up to rounding."""
+        deviations: FloatArray = np.abs(vector_norms(self._wxyz) - 1.0)
+        return bool(np.all(deviations <= _UNIT_TOLERANCE))
+
+    @cached_property
+    @override
+    def _unit_wxyz(self) -> FloatArray:
+        if self._is_unit:
+            return self._wxyz
+        return as_readonly(UnitQuaternion.normalize(self._wxyz))
+
+    @cached_property
+    @override
+    def _rotation_matrix(self) -> FloatArray:
+        # Normalized quaternions give the matrix without dividing by their norms.
+        matrices = UnitQuaternion.to_matrices(self._unit_wxyz, is_normalized=True)
+        return as_readonly(matrices)
 
     @classmethod
     def from_unnormalized_components(
@@ -95,7 +127,7 @@ class Quaternions(BatchRotation[Quaternion]):
         format : QuaternionFormat, default QuaternionFormat.WXYZ
             Order of the components of the result.
         """
-        return super().from_rotation(rotations).with_format(format)
+        return cls._from_layout(cls._converted_layout(rotations), format)
 
     @classmethod
     @override
@@ -114,7 +146,7 @@ class Quaternions(BatchRotation[Quaternion]):
         format : QuaternionFormat, default QuaternionFormat.WXYZ
             Order of the components of the result.
         """
-        return super().from_rotations(rotations).with_format(format)
+        return cls._from_layout(cls._gathered_layout(rotations), format)
 
     @classmethod
     @override
@@ -136,7 +168,7 @@ class Quaternions(BatchRotation[Quaternion]):
         ValueError
             If ``count`` is negative.
         """
-        return super().identity(count).with_format(format)
+        return cls._from_layout(cls._identity_layout(count), format)
 
     @classmethod
     @override
@@ -163,7 +195,7 @@ class Quaternions(BatchRotation[Quaternion]):
         ValueError
             If ``count`` is negative.
         """
-        return super().random(count, generator).with_format(format)
+        return cls._from_layout(cls._random_layout(count, generator), format)
 
     def with_format(self, format: QuaternionFormat) -> Self:
         """
@@ -174,19 +206,12 @@ class Quaternions(BatchRotation[Quaternion]):
         format : QuaternionFormat
             Order of the components of the result.
         """
-        return replace(self, value=format.from_wxyz(self.wxyz), format=format)
-
-    @property
-    @override
-    def wxyz(self) -> FloatArray:
-        """Return the components in scalar-first order with shape (N, 4)."""
-        return self.format.to_wxyz(self.value)
-
-    @property
-    @override
-    def xyzw(self) -> FloatArray:
-        """Return the components in scalar-last order with shape (N, 4)."""
-        return QuaternionFormat.XYZW.from_wxyz(self.wxyz)
+        field_values: dict[str, object] = {
+            name: getattr(self, name) for name in self._field_names()
+        }
+        field_values["value"] = format.from_wxyz(self._wxyz)
+        field_values["format"] = format
+        return self._trusted(field_values)
 
     @property
     def scalar_parts(self) -> FloatArray:
@@ -205,32 +230,27 @@ class Quaternions(BatchRotation[Quaternion]):
         When a scalar part is zero, the first non-zero component is made positive.
         The format is kept.
         """
-        canonical = self._rotation.as_quat(canonical=True, scalar_first=True)
-        return self._with_value(self.format.from_wxyz(canonical.reshape(-1, 4)))
+        return self._with_layout(UnitQuaternion.canonical(self._layout))
 
     @override
-    def _value_from_scipy(self, rotation: Rotation) -> FloatArray:
-        return self.format.from_wxyz(rotation.as_quat(scalar_first=True).reshape(-1, 4))
+    def _value_from_layout(self, layout: FloatArray) -> FloatArray:
+        return self.format.from_wxyz(layout)
 
+    @cached_property
     @override
-    def _with_value(self, value: FloatArray) -> Self:
-        return replace(self, value=value)
-
-    @override
-    def _to_scipy(self) -> Rotation:
-        return Rotation.from_quat(np.array(self.wxyz).reshape(-1, 4), scalar_first=True)
+    def _layout(self) -> FloatArray:
+        return as_readonly(self.format.to_wxyz(self.value))
 
     @classmethod
     @override
-    def _from_scipy(cls, rotation: Rotation) -> Self:
-        return cls(
-            value=rotation.as_quat(scalar_first=True).reshape(-1, 4),
-            format=QuaternionFormat.WXYZ,
-        )
+    def _from_layout(
+        cls, layout: FloatArray, format: QuaternionFormat = QuaternionFormat.WXYZ
+    ) -> Self:
+        return cls._trusted({"value": format.from_wxyz(layout), "format": format})
 
     @override
     def _single_with_value(self, value: FloatArray) -> Quaternion:
-        return Quaternion(value=value, format=self.format)
+        return Quaternion._trusted({"value": value, "format": self.format})
 
     @staticmethod
     def _as_components(value: npt.ArrayLike) -> FloatArray:

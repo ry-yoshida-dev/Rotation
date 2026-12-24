@@ -4,11 +4,11 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rotation"
-version = "0.0.1"
+version = "0.1.0"
 authors = [
   { name = "Ryuto Yoshida" },
 ]
-description = "3D rotations in SO(3): rotation matrices, rotation vectors, and unit quaternions, single or batched, that convert into each other and share composition, inverse, powers, and comparison."
+description = "Immutable 3D rotations as matrices, rotation vectors, and quaternions, single or batched, with closed-form NumPy conversions, composition, means, and vector alignment."
 readme = "README.md"
 requires-python = ">=3.12"
 classifiers = [
@@ -21,7 +21,6 @@ classifiers = [
 ]
 dependencies = [
     "numpy>=2.2",
-    "scipy>=1.14",
     "array-type @ git+https://github.com/ry-yoshida-dev/ArrayType.git@9000dfb88da405c2bff976895afdfff6a76096b4",
 ]
 
@@ -48,6 +47,8 @@ dev = [
     "mypy>=2.4.1",
     "pytest>=8.0",
     "ruff>=0.17.3",
+    # SciPy is only a reference implementation for the tests.
+    "scipy>=1.14",
     "scipy-stubs>=1.17.1.5",
 ]
 
@@ -62,7 +63,7 @@ include = ["src", "tests"]
 target-version = "py312"
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "UP", "B", "D"]
+select = ["E", "F", "W", "I", "UP", "B", "D", "ANN", "ISC001", "ISC002", "PGH003"]
 # Only public classes, methods, and functions need docstrings, and multi-line ones are the local style.
 ignore = ["E501", "D100", "D104", "D105", "D200"]
 

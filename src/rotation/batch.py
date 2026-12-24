@@ -2,15 +2,16 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from collections.abc import Iterator, Sequence
-from typing import Generic, Self, TypeVar, cast, overload
+from typing import ClassVar, Generic, Self, TypeVar, cast, overload
 
 import numpy as np
 import numpy.typing as npt
 from array_type import BoolArray, FloatArray, IntegerArray
-from scipy.spatial.transform import Rotation
 
+from .estimation import ChordalL2RotationAverager
 from .representation import RotationRepresentation
 from .single import SingleRotation
+from .validation import InputValidation
 
 _SingleRotationT = TypeVar("_SingleRotationT", bound=SingleRotation, covariant=True)
 
@@ -24,6 +25,8 @@ class BatchRotation(RotationRepresentation, ABC, Generic[_SingleRotationT]):
     same length and are paired element by element. Indexing with an integer returns
     the single rotation, and indexing with a slice or an array returns a batch.
     """
+
+    _is_batch: ClassVar[bool] = True
 
     @abstractmethod
     def _single_with_value(self, value: FloatArray) -> _SingleRotationT:
@@ -39,7 +42,7 @@ class BatchRotation(RotationRepresentation, ABC, Generic[_SingleRotationT]):
         rotations : BatchRotation
             Rotations to convert.
         """
-        return cls._from_scipy(rotations._rotation)
+        return cls._from_layout(cls._converted_layout(rotations))
 
     @classmethod
     def from_rotations(cls, rotations: Sequence[SingleRotation]) -> Self:
@@ -51,14 +54,7 @@ class BatchRotation(RotationRepresentation, ABC, Generic[_SingleRotationT]):
         rotations : Sequence[SingleRotation]
             Rotations to gather, possibly empty.
         """
-        if len(rotations) == 0:
-            return cls.identity(0)
-        # The stubs leave the result of concatenate untyped.
-        concatenated = cast(
-            Rotation,
-            Rotation.concatenate([rotation._rotation for rotation in rotations]),
-        )
-        return cls._from_scipy(concatenated)
+        return cls._from_layout(cls._gathered_layout(rotations))
 
     @classmethod
     def identity(cls, count: int) -> Self:
@@ -75,9 +71,7 @@ class BatchRotation(RotationRepresentation, ABC, Generic[_SingleRotationT]):
         ValueError
             If ``count`` is negative.
         """
-        if count < 0:
-            raise ValueError(f"Invalid count: must be non-negative, got {count}.")
-        return cls._from_scipy(Rotation.identity(count))
+        return cls._from_layout(cls._identity_layout(count))
 
     @classmethod
     def random(cls, count: int, generator: np.random.Generator) -> Self:
@@ -96,17 +90,18 @@ class BatchRotation(RotationRepresentation, ABC, Generic[_SingleRotationT]):
         ValueError
             If ``count`` is negative.
         """
-        if count < 0:
-            raise ValueError(f"Invalid count: must be non-negative, got {count}.")
-        return cls._from_scipy(cls._random_scipy(generator, (count,)))
+        return cls._from_layout(cls._random_layout(count, generator))
 
-    def mean(self, weights: npt.ArrayLike | None = None) -> _SingleRotationT:
+    def mean(
+        self,
+        weights: npt.ArrayLike | None = None,
+    ) -> _SingleRotationT:
         """
         Return the mean rotation, which minimizes the weighted sum of squared chordal distances.
 
-        The chordal distance is the Frobenius distance between rotation matrices. For
-        rotations spread less than about 90° apart, the result is close to the
-        geodesic mean.
+        The chordal distance is the Frobenius distance between rotation matrices, and
+        the mean is computed in closed form. For rotations spread less than about 90°
+        apart, it is close to the geodesic mean.
 
         Parameters
         ----------
@@ -122,9 +117,10 @@ class BatchRotation(RotationRepresentation, ABC, Generic[_SingleRotationT]):
         """
         if len(self) == 0:
             raise ValueError("The mean of an empty batch is undefined.")
-        weight_array = self._as_weights(weights, len(self))
-        # Each batch class stores a single internal rotation as a batch of one.
-        return self._with_rotation(self._rotation.mean(weights=weight_array))[0]
+        weight_array = InputValidation.weights(weights, (len(self),))
+        mean = ChordalL2RotationAverager().average(self._unit_wxyz, weight_array)
+        layout = self._arithmetic.from_wxyz(mean)
+        return self._single_with_value(self._value_from_layout(layout))
 
     @property
     def angles(self) -> FloatArray:
@@ -133,7 +129,7 @@ class BatchRotation(RotationRepresentation, ABC, Generic[_SingleRotationT]):
 
         ``RotationVectors`` returns its stored lengths instead, which may exceed π.
         """
-        return np.asarray(self._rotation.magnitude(), dtype=np.float64)
+        return self._angles
 
     def angles_to(
         self, other: SingleRotation | BatchRotation[SingleRotation]
@@ -158,8 +154,7 @@ class BatchRotation(RotationRepresentation, ABC, Generic[_SingleRotationT]):
             If ``other`` is a batch of a different length.
         """
         self._check_pairable(other)
-        relative = self._rotation.inv() * other._rotation
-        return np.asarray(relative.magnitude(), dtype=np.float64)
+        return self._relative_angles(other)
 
     def is_close(
         self,
@@ -200,11 +195,11 @@ class BatchRotation(RotationRepresentation, ABC, Generic[_SingleRotationT]):
             If ``other`` is a batch of a different length.
         """
         self._check_pairable(other)
-        return self._with_rotation(self._rotation * other._rotation)
+        return self._with_layout(self._composed_layout(self, other))
 
     def __rmatmul__(self, other: SingleRotation) -> Self:
         """Return the compositions that apply each rotation first and then ``other``."""
-        return self._with_rotation(other._rotation * self._rotation)
+        return self._with_layout(self._composed_layout(other, self))
 
     def __len__(self) -> int:
         """Return the number of rotations."""
@@ -214,16 +209,30 @@ class BatchRotation(RotationRepresentation, ABC, Generic[_SingleRotationT]):
     def __getitem__(self, index: int | np.integer) -> _SingleRotationT: ...
 
     @overload
-    def __getitem__(self, index: slice | IntegerArray | BoolArray) -> Self: ...
+    def __getitem__(
+        self, index: slice | Sequence[int] | IntegerArray | BoolArray
+    ) -> Self: ...
 
     def __getitem__(
-        self, index: int | np.integer | slice | IntegerArray | BoolArray
+        self, index: int | np.integer | slice | Sequence[int] | IntegerArray | BoolArray
     ) -> _SingleRotationT | Self:
-        """Return one rotation for an integer, and a batch for a slice or an array."""
-        if isinstance(index, slice | np.ndarray):
-            return self._with_value(self.value[index])
-        # NumPy types integer indexing as Any, since the result shape is not tracked.
-        return self._single_with_value(cast(FloatArray, self.value[index]))
+        """
+        Return one rotation for an integer, and a batch for a slice, a sequence of integers, or an array.
+
+        Raises
+        ------
+        IndexError
+            If ``index`` selects anything other than whole rotations.
+        """
+        selected: FloatArray = self.value[index]
+        element_shape = self.value.shape[1:]
+        if selected.shape[1:] == element_shape and selected.ndim == self.value.ndim:
+            return self._with_value(selected)
+        if selected.shape == element_shape:
+            return self._single_with_value(selected)
+        raise IndexError(
+            f"Invalid index: must select whole rotations of shape {element_shape}, got shape {selected.shape}."
+        )
 
     def __iter__(self) -> Iterator[_SingleRotationT]:
         """Iterate over the rotations one by one."""
@@ -237,3 +246,26 @@ class BatchRotation(RotationRepresentation, ABC, Generic[_SingleRotationT]):
             raise ValueError(
                 f"Invalid batch: must have {len(self)} rotations to pair with, got {len(other)}."
             )
+
+    @classmethod
+    def _gathered_layout(cls, rotations: Sequence[SingleRotation]) -> FloatArray:
+        if len(rotations) == 0:
+            return cls._identity_layout(0)
+        return np.stack([cls._converted_layout(rotation) for rotation in rotations])
+
+    @classmethod
+    def _identity_layout(cls, count: int) -> FloatArray:
+        cls._check_count(count)
+        quaternions = np.zeros((count, 4))
+        quaternions[:, 0] = 1.0
+        return cls._arithmetic.from_wxyz(quaternions)
+
+    @classmethod
+    def _random_layout(cls, count: int, generator: np.random.Generator) -> FloatArray:
+        cls._check_count(count)
+        return cls._arithmetic.from_wxyz(cls._random_wxyz(generator, (count,)))
+
+    @staticmethod
+    def _check_count(count: int) -> None:
+        if count < 0:
+            raise ValueError(f"Invalid count: must be non-negative, got {count}.")

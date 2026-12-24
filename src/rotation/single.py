@@ -1,13 +1,18 @@
 from __future__ import annotations
 
 from abc import ABC
-from typing import Self
+from typing import ClassVar, Self
 
 import numpy as np
 import numpy.typing as npt
-from scipy.spatial.transform import Rotation
+from array_type import FloatArray
 
+from .estimation import VectorAlignment
 from .representation import RotationRepresentation
+from .validation import InputValidation
+
+DEGENERACY_TOLERANCE = 1e-10
+"""Relative size below which vector alignment treats a configuration as collinear."""
 
 
 class SingleRotation(RotationRepresentation, ABC):
@@ -17,6 +22,8 @@ class SingleRotation(RotationRepresentation, ABC):
     Representations convert into each other with ``from_rotation``, and compose with
     ``@`` regardless of the representation of the right operand.
     """
+
+    _is_batch: ClassVar[bool] = False
 
     @classmethod
     def from_rotation(cls, rotation: SingleRotation) -> Self:
@@ -28,12 +35,12 @@ class SingleRotation(RotationRepresentation, ABC):
         rotation : SingleRotation
             Rotation to convert.
         """
-        return cls._from_scipy(rotation._rotation)
+        return cls._from_layout(cls._converted_layout(rotation))
 
     @classmethod
     def identity(cls) -> Self:
         """Create the identity rotation, which leaves every vector unchanged."""
-        return cls._from_scipy(Rotation.identity())
+        return cls._from_layout(cls._identity_layout())
 
     @classmethod
     def random(cls, generator: np.random.Generator) -> Self:
@@ -45,7 +52,7 @@ class SingleRotation(RotationRepresentation, ABC):
         generator : numpy.random.Generator
             Source of randomness, such as ``np.random.default_rng(seed)``.
         """
-        return cls._from_scipy(cls._random_scipy(generator, ()))
+        return cls._from_layout(cls._random_layout(generator))
 
     @classmethod
     def align_vectors(
@@ -57,11 +64,13 @@ class SingleRotation(RotationRepresentation, ABC):
         """
         Estimate the rotation that best maps ``sources`` onto ``targets``.
 
-        This solves Wahba's problem with the Kabsch algorithm: it returns the rotation
-        ``R`` minimizing ``sum(w_i * |t_i - R @ s_i|^2)``. With one pair of vectors,
-        it returns the smallest rotation that maps the source direction onto the
-        target direction. Use it to align point sets, after subtracting each set's
-        centroid.
+        This solves Wahba's problem: it returns the rotation ``R`` minimizing
+        ``sum(w_i * |t_i - R @ s_i|^2)``, which is never a reflection. When the
+        optimum is not unique, because every pair is collinear (including a single
+        pair) or the weighted correlation vanishes, it returns the optimal rotation
+        of smallest angle: the smallest rotation that maps the source direction onto
+        the target direction, or the identity. Use it to align point sets, after
+        subtracting each set's (weighted) centroid.
 
         Parameters
         ----------
@@ -77,28 +86,10 @@ class SingleRotation(RotationRepresentation, ABC):
         ------
         ValueError
             If ``sources`` and ``targets`` do not have the same shape (M, 3) with
-            M >= 1, or if ``weights`` does not have shape (M,), is negative or
-            non-finite, or is zero everywhere.
+            M >= 1 or are not finite, if ``weights`` does not have shape (M,), is
+            negative or non-finite, or is zero everywhere.
         """
-        source_array = np.asarray(sources, dtype=np.float64)
-        target_array = np.asarray(targets, dtype=np.float64)
-        if (
-            source_array.ndim != 2
-            or source_array.shape[1] != 3
-            or source_array.shape[0] == 0
-        ):
-            raise ValueError(
-                f"Invalid sources: must be a shape (M, 3) array with M >= 1, got shape {source_array.shape}."
-            )
-        if target_array.shape != source_array.shape:
-            raise ValueError(
-                f"Invalid targets: must have the shape of sources {source_array.shape}, got shape {target_array.shape}."
-            )
-        weight_array = cls._as_weights(weights, len(source_array))
-        rotation, _ = Rotation.align_vectors(
-            target_array, source_array, weights=weight_array
-        )
-        return cls._from_scipy(rotation)
+        return cls._from_layout(cls._aligned_layout(sources, targets, weights))
 
     @property
     def angle(self) -> float:
@@ -107,7 +98,7 @@ class SingleRotation(RotationRepresentation, ABC):
 
         ``RotationVector`` returns its stored length instead, which may exceed π.
         """
-        return float(self._rotation.magnitude())
+        return float(self._angles)
 
     def angle_to(self, other: SingleRotation) -> float:
         """
@@ -120,7 +111,7 @@ class SingleRotation(RotationRepresentation, ABC):
         other : SingleRotation
             Rotation to measure the distance to.
         """
-        return float((self._rotation.inv() * other._rotation).magnitude())
+        return float(self._relative_angles(other))
 
     def is_close(self, other: SingleRotation, *, atol: float = 1e-6) -> bool:
         """
@@ -144,7 +135,31 @@ class SingleRotation(RotationRepresentation, ABC):
 
         The result has the representation of ``self``.
         """
-        if not other._rotation.single:
+        if other._is_batch:
             # Let a batch on the right broadcast this rotation through its __rmatmul__.
             return NotImplemented
-        return self._with_rotation(self._rotation * other._rotation)
+        return self._with_layout(self._composed_layout(self, other))
+
+    @classmethod
+    def _identity_layout(cls) -> FloatArray:
+        return cls._arithmetic.from_wxyz(np.array([1.0, 0.0, 0.0, 0.0]))
+
+    @classmethod
+    def _random_layout(cls, generator: np.random.Generator) -> FloatArray:
+        return cls._arithmetic.from_wxyz(cls._random_wxyz(generator, ()))
+
+    @classmethod
+    def _aligned_layout(
+        cls,
+        sources: npt.ArrayLike,
+        targets: npt.ArrayLike,
+        weights: npt.ArrayLike | None,
+    ) -> FloatArray:
+        source_array, target_array = InputValidation.correspondences(
+            sources, targets, 2
+        )
+        weight_array = InputValidation.weights(weights, (len(source_array),))
+        matrix = VectorAlignment.solve(
+            source_array, target_array, weight_array, DEGENERACY_TOLERANCE
+        )
+        return cls._arithmetic.from_rotation_matrices(matrix)

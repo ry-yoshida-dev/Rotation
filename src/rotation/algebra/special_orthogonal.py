@@ -1,0 +1,153 @@
+import numpy as np
+from array_type import FloatArray
+
+from ..utils import cross_products, dot_products, vector_norms
+
+_RELATIVE_TOLERANCE = 1e-5
+"""Relative tolerance of the checks, kept from their original ``numpy.allclose`` form."""
+
+
+class SpecialOrthogonalMatrix:
+    """
+    Checks, angles, and projections of 3×3 matrices onto SO(3).
+
+    Every method takes one matrix with shape (3, 3) or a stack with shape (..., 3, 3)
+    and works on all of them at once, in closed form where one exists.
+    """
+
+    @staticmethod
+    def validate(matrices: FloatArray, *, atol: float = 1e-6) -> None:
+        """
+        Check that every matrix is orthogonal and has determinant +1.
+
+        A matrix passes when each entry of ``MᵀM - I`` and ``det(M) - 1`` is within
+        ``atol`` plus a relative ``1e-5`` of the corresponding entry of the identity,
+        as ``numpy.allclose`` measures it.
+
+        Parameters
+        ----------
+        matrices : FloatArray
+            Matrices with shape (..., 3, 3).
+        atol : float, default 1e-6
+            Absolute tolerance of the orthogonality and determinant checks.
+
+        Raises
+        ------
+        ValueError
+            If a matrix is not orthogonal or does not have determinant +1.
+        """
+        identity = np.eye(3)
+        gram = np.swapaxes(matrices, -1, -2) @ matrices
+        errors: FloatArray = np.abs(gram - identity)
+        if not np.all(errors - _RELATIVE_TOLERANCE * identity <= atol):
+            worst = float(np.max(errors))
+            raise ValueError(
+                f"Invalid rotation matrix: must be orthogonal, got a deviation of {worst} from orthogonality."
+            )
+        determinants = SpecialOrthogonalMatrix.determinants(matrices)
+        deviations: FloatArray = np.abs(determinants - 1.0)
+        if not np.all(deviations <= atol + _RELATIVE_TOLERANCE):
+            raise ValueError(
+                f"Invalid rotation matrix: must have determinant +1, got a deviation of {float(np.max(deviations))}."
+            )
+
+    @staticmethod
+    def determinants(matrices: FloatArray) -> FloatArray:
+        """
+        Return the determinant of each matrix, by cofactor expansion.
+
+        Parameters
+        ----------
+        matrices : FloatArray
+            Matrices with shape (..., 3, 3).
+
+        Returns
+        -------
+        FloatArray
+            Determinants with shape (...).
+        """
+        m = matrices
+        return np.asarray(
+            m[..., 0, 0] * (m[..., 1, 1] * m[..., 2, 2] - m[..., 1, 2] * m[..., 2, 1])
+            - m[..., 0, 1] * (m[..., 1, 0] * m[..., 2, 2] - m[..., 1, 2] * m[..., 2, 0])
+            + m[..., 0, 2]
+            * (m[..., 1, 0] * m[..., 2, 1] - m[..., 1, 1] * m[..., 2, 0]),
+            dtype=np.float64,
+        )
+
+    @staticmethod
+    def angles(matrices: FloatArray) -> FloatArray:
+        """
+        Return the rotation angle of each rotation matrix in radians, in [0, π].
+
+        The angle is ``atan2(sin θ, cos θ)`` with ``sin θ`` from the antisymmetric part
+        and ``cos θ`` from the trace, accurate to a few ulps everywhere, unlike
+        ``acos((trace - 1) / 2)``, which loses half the digits near 0 and π.
+
+        Parameters
+        ----------
+        matrices : FloatArray
+            Rotation matrices with shape (..., 3, 3).
+
+        Returns
+        -------
+        FloatArray
+            Angles with shape (...).
+        """
+        m = matrices
+        x = m[..., 2, 1] - m[..., 1, 2]
+        y = m[..., 0, 2] - m[..., 2, 0]
+        z = m[..., 1, 0] - m[..., 0, 1]
+        sines = 0.5 * np.sqrt(x * x + y * y + z * z)
+        cosines = 0.5 * (m[..., 0, 0] + m[..., 1, 1] + m[..., 2, 2] - 1.0)
+        return np.arctan2(sines, cosines)
+
+    @staticmethod
+    def project_by_svd(matrices: FloatArray) -> FloatArray:
+        """
+        Return the rotation matrix closest to each matrix in the Frobenius norm.
+
+        Parameters
+        ----------
+        matrices : FloatArray
+            Approximate rotation matrices with shape (..., 3, 3).
+        """
+        decomposition = np.linalg.svd(matrices)
+        left: FloatArray = decomposition.U
+        right: FloatArray = decomposition.Vh
+        # Flip the last singular direction where needed to turn a reflection into a rotation.
+        signs = np.sign(SpecialOrthogonalMatrix.determinants(left @ right))
+        left[..., :, -1] *= signs[..., np.newaxis]
+        return left @ right
+
+    @staticmethod
+    def project_by_qr(matrices: FloatArray) -> FloatArray:
+        """
+        Return the rotation whose first two columns orthonormalize those of each matrix.
+
+        This is the Q factor of the QR decomposition with a positive diagonal of R,
+        computed in closed form by Gram–Schmidt with one reorthogonalization pass;
+        the third column is the cross product of the first two, which makes the
+        determinant +1. The result keeps the direction of the first column. It is
+        cheaper than the SVD projection but not the closest rotation in general.
+        Matrices whose first two columns are linearly dependent give non-finite
+        results.
+
+        Parameters
+        ----------
+        matrices : FloatArray
+            Approximate rotation matrices with shape (..., 3, 3).
+        """
+        first = matrices[..., :, 0]
+        second = matrices[..., :, 1]
+        with np.errstate(divide="ignore", invalid="ignore"):
+            first = first / vector_norms(first, keepdims=True)
+            for _ in range(2):
+                overlap = dot_products(first, second)
+                second = second - overlap[..., np.newaxis] * first
+            second = second / vector_norms(second, keepdims=True)
+        rotations = np.empty(matrices.shape, dtype=np.float64)
+        rotations[..., :, 0] = first
+        rotations[..., :, 1] = second
+        rotations[..., :, 2] = cross_products(first, second)
+        return rotations

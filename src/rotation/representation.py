@@ -1,63 +1,165 @@
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
+from abc import ABC
+from collections.abc import Mapping
+from dataclasses import Field, fields
 from functools import cached_property
-from typing import Self
+from typing import ClassVar, Self, cast
 
 import numpy as np
 import numpy.typing as npt
 from array_type import FloatArray
-from scipy.spatial.transform import Rotation
 
-from .utils import vector_norms
+from .algebra import ExponentialMap
+from .arithmetic import RotationArithmetic
+from .array_form import ArrayForm
+from .utils import as_readonly, matrix_vector_products, vector_norms
+from .validation import InputValidation
+
+_FIELD_NAMES: dict[type, frozenset[str]] = {}
+"""Names of the dataclass fields of each concrete class, filled on first use."""
 
 
 class RotationRepresentation(ABC):
     """
     Operations shared by every rotation representation, single or batch.
 
-    Each concrete class stores its own array and converts it to an internal rotation
-    once, on first use, so that every operation works the same way regardless of the
-    representation. Operations return a new instance of the class they are called on.
+    Each concrete class stores its own array and delegates the arithmetic to its
+    ``RotationArithmetic``. Conversions to the other array forms are computed once,
+    on first use, and returned read-only. Operations return a new instance of the
+    class they are called on, created without validating or copying results that
+    are valid by construction.
     """
 
     value: FloatArray
     """Stored array, whose shape and layout depend on the representation."""
 
-    @abstractmethod
-    def _to_scipy(self) -> Rotation:
-        """Return the internal rotation equivalent to the stored array."""
+    _arithmetic: ClassVar[RotationArithmetic]
+    """Arithmetic of the representation's canonical layout."""
+
+    _is_batch: ClassVar[bool]
+    """Whether instances hold a batch of rotations rather than one."""
+
+    __dataclass_fields__: ClassVar[dict[str, Field[object]]]
+    """Fields of the concrete dataclass."""
 
     @classmethod
-    @abstractmethod
-    def _from_scipy(cls, rotation: Rotation) -> Self:
-        """Create an instance from an internal rotation."""
+    def _from_layout(cls, layout: FloatArray) -> Self:
+        """Create an instance from an array in the canonical layout that is valid by construction."""
+        return cls._trusted({"value": layout})
+
+    @classmethod
+    def _field_names(cls) -> frozenset[str]:
+        """Return the names of the dataclass fields of this class, excluding class variables."""
+        names = _FIELD_NAMES.get(cls)
+        if names is None:
+            names = frozenset(field.name for field in fields(cls))
+            _FIELD_NAMES[cls] = names
+        return names
+
+    @classmethod
+    def _trusted(cls, field_values: Mapping[str, object]) -> Self:
+        """
+        Create an instance from field values that are valid by construction, without validating or copying them.
+
+        ``value`` must be a float64 array that nothing else writes to, such as a fresh
+        result or a view of another rotation's read-only value; it is made read-only.
+        When a field of a subclass is missing, the constructor fills in its default
+        and validates the instance instead.
+        """
+        if frozenset(field_values) != cls._field_names():
+            return cls(**field_values)
+        instance = object.__new__(cls)
+        for name, field_value in field_values.items():
+            object.__setattr__(instance, name, field_value)
+        _ = as_readonly(cast(FloatArray, field_values["value"]))
+        return instance
+
+    def _with_value(self, value: FloatArray) -> Self:
+        """Return an instance of this class storing ``value`` and every other field of this instance."""
+        field_values: dict[str, object] = {
+            name: getattr(self, name) for name in self._field_names()
+        }
+        field_values["value"] = value
+        return self._trusted(field_values)
+
+    def _with_layout(self, layout: FloatArray) -> Self:
+        return self._with_value(self._value_from_layout(layout))
+
+    def _value_from_layout(self, layout: FloatArray) -> FloatArray:
+        """Return an array in the canonical layout in the stored layout of this instance."""
+        return layout
 
     @cached_property
-    def _rotation(self) -> Rotation:
-        return self._to_scipy()
+    def _layout(self) -> FloatArray:
+        """The stored ``value`` in the canonical layout of the arithmetic."""
+        return self.value
 
-    @abstractmethod
-    def _value_from_scipy(self, rotation: Rotation) -> FloatArray:
-        """Return ``rotation`` as an array in the layout of this instance's ``value``."""
+    @cached_property
+    def _rotation_matrix(self) -> FloatArray:
+        return as_readonly(self._arithmetic.to_rotation_matrices(self._layout))
 
-    @abstractmethod
-    def _with_value(self, value: FloatArray) -> Self:
-        """Return a copy of this instance storing ``value``, keeping every other field."""
+    @cached_property
+    def _rotation_vector(self) -> FloatArray:
+        return as_readonly(self._arithmetic.to_rotation_vectors(self._layout))
 
-    def _with_rotation(self, rotation: Rotation) -> Self:
-        # Copying through _with_value keeps fields such as a quaternion's format, and
-        # fields that subclasses add, on every derived rotation.
-        return self._with_value(self._value_from_scipy(rotation))
+    @cached_property
+    def _wxyz(self) -> FloatArray:
+        return as_readonly(self._arithmetic.to_wxyz(self._layout))
+
+    @cached_property
+    def _unit_wxyz(self) -> FloatArray:
+        """Quaternions normalized up to rounding, which conversions to quaternions return."""
+        return self._wxyz
+
+    @cached_property
+    def _xyzw(self) -> FloatArray:
+        return as_readonly(np.roll(self._wxyz, -1, axis=-1))
+
+    @cached_property
+    def _angles(self) -> FloatArray:
+        return as_readonly(np.asarray(self._arithmetic.angles(self._layout)))
+
+    def _form(self, form: ArrayForm) -> FloatArray:
+        """Return this rotation in ``form``, computed once and cached."""
+        match form:
+            case ArrayForm.ROTATION_MATRIX:
+                return self._rotation_matrix
+            case ArrayForm.ROTATION_VECTOR:
+                return self._rotation_vector
+            case ArrayForm.UNIT_WXYZ:
+                return self._unit_wxyz
+
+    @classmethod
+    def _converted_layout(cls, rotation: RotationRepresentation) -> FloatArray:
+        """Return ``rotation``, of any representation, in the canonical layout of this class."""
+        arithmetic = cls._arithmetic
+        array = rotation._form(arithmetic.layout_form)
+        match arithmetic.layout_form:
+            case ArrayForm.ROTATION_MATRIX:
+                return arithmetic.from_rotation_matrices(array)
+            case ArrayForm.ROTATION_VECTOR:
+                return arithmetic.from_rotation_vectors(array)
+            case ArrayForm.UNIT_WXYZ:
+                return arithmetic.from_wxyz(array)
+
+    def _composed_layout(
+        self, left: RotationRepresentation, right: RotationRepresentation
+    ) -> FloatArray:
+        """Return the rotations applying ``right`` first and then ``left`` in the canonical layout."""
+        form = self._arithmetic.composition_form
+        return self._arithmetic.compose(left._form(form), right._form(form))
 
     @property
     def rotation_matrix(self) -> FloatArray:
         """
         Return the rotation as a matrix in the column-vector convention ``v_new = R @ v``.
 
-        The shape is (3, 3) for a single rotation and (N, 3, 3) for a batch.
+        The shape is (3, 3) for a single rotation and (N, 3, 3) for a batch. Rotation
+        matrices return their stored value. The array is computed once and is
+        read-only.
         """
-        return np.asarray(self._rotation.as_matrix(), dtype=np.float64)
+        return self._rotation_matrix
 
     @property
     def rotation_vector(self) -> FloatArray:
@@ -66,9 +168,9 @@ class RotationRepresentation(ABC):
 
         The shape is (3,) for a single rotation and (N, 3) for a batch. Rotation
         vectors return their stored value; other representations return the vector
-        whose length lies in [0, π].
+        whose length lies in [0, π]. The array is computed once and is read-only.
         """
-        return np.asarray(self._rotation.as_rotvec(), dtype=np.float64)
+        return self._rotation_vector
 
     @property
     def wxyz(self) -> FloatArray:
@@ -76,24 +178,26 @@ class RotationRepresentation(ABC):
         Return the rotation as unit quaternion components in scalar-first order.
 
         The shape is (4,) for a single rotation and (N, 4) for a batch. Quaternions
-        return their stored value; other representations return either sign, since
-        ``q`` and ``-q`` are the same rotation.
+        return their stored components; other representations return either sign,
+        since ``q`` and ``-q`` are the same rotation. The array is computed once and
+        is read-only.
         """
-        return np.asarray(self._rotation.as_quat(scalar_first=True), dtype=np.float64)
+        return self._wxyz
 
     @property
     def xyzw(self) -> FloatArray:
         """
         Return the rotation as unit quaternion components in scalar-last order.
 
-        The shape is (4,) for a single rotation and (N, 4) for a batch.
+        The shape is (4,) for a single rotation and (N, 4) for a batch. The array is
+        computed once and is read-only.
         """
-        return np.roll(self.wxyz, -1, axis=-1)
+        return self._xyzw
 
     @property
     def inverse(self) -> Self:
         """Return the inverse rotation, which undoes this one, in the same representation."""
-        return self._with_rotation(self._rotation.inv())
+        return self._with_layout(self._arithmetic.inverse(self._layout))
 
     def __pow__(self, exponent: float) -> Self:
         """
@@ -101,9 +205,20 @@ class RotationRepresentation(ABC):
 
         The angle used is the one in [0, π], so ``r ** 0.5`` is the rotation halfway
         along the shortest path from the identity to ``r``. Integer exponents equal
-        repeated composition, and ``r ** -1`` equals ``r.inverse``.
+        repeated composition, ``r ** 1`` equals ``r`` and ``r ** -1`` equals
+        ``r.inverse`` exactly.
+
+        Raises
+        ------
+        ValueError
+            If ``exponent`` is infinite or NaN.
         """
-        return self._with_rotation(self._rotation ** float(exponent))
+        value = InputValidation.finite_scalar(exponent, "exponent")
+        if value == 1.0:
+            return self._with_layout(self._converted_layout(self))
+        if value == -1.0:
+            return self.inverse
+        return self._with_layout(self._scaled_layout(value))
 
     def apply(self, vectors: npt.ArrayLike) -> FloatArray:
         """
@@ -128,33 +243,35 @@ class RotationRepresentation(ABC):
             If ``vectors`` does not have shape (3,) or (M, 3), or if a batch and the
             vectors have different, non-one lengths.
         """
-        array = np.asarray(vectors, dtype=np.float64)
-        if array.ndim not in (1, 2) or array.shape[-1] != 3:
-            raise ValueError(
-                f"Invalid vectors: must be a shape (3,) or (M, 3) array, got shape {array.shape}."
-            )
-        return np.asarray(self._rotation.apply(array), dtype=np.float64)
+        array = self._as_vectors(vectors)
+        matrices = self.rotation_matrix
+        if not self._is_batch:
+            return array @ matrices.T
+        return matrix_vector_products(matrices, array)
+
+    def _scaled_layout(self, exponents: float | FloatArray) -> FloatArray:
+        """Return the rotations about the same axes by ``exponents`` times their angles in [0, π]."""
+        vectors = ExponentialMap.reduce(self.rotation_vector)
+        if isinstance(exponents, np.ndarray):
+            vectors = exponents[..., np.newaxis] * vectors
+        else:
+            vectors = exponents * vectors
+        return self._arithmetic.from_rotation_vectors(vectors)
+
+    def _relative_angles(self, other: RotationRepresentation) -> FloatArray:
+        form = self._arithmetic.composition_form
+        return self._arithmetic.relative_angles(self._form(form), other._form(form))
+
+    def _as_vectors(self, vectors: npt.ArrayLike) -> FloatArray:
+        return InputValidation.vectors(
+            vectors, len(self.value) if self._is_batch else None
+        )
 
     @staticmethod
-    def _random_scipy(
+    def _random_wxyz(
         generator: np.random.Generator, shape: tuple[int, ...]
-    ) -> Rotation:
+    ) -> FloatArray:
         # Normalized 4D Gaussian samples are uniform on the unit quaternions, hence on SO(3).
         components = generator.standard_normal((*shape, 4))
         components /= vector_norms(components, keepdims=True)
-        return Rotation.from_quat(components, scalar_first=True)
-
-    @staticmethod
-    def _as_weights(weights: npt.ArrayLike | None, count: int) -> FloatArray | None:
-        if weights is None:
-            return None
-        array = np.asarray(weights, dtype=np.float64)
-        if array.shape != (count,):
-            raise ValueError(
-                f"Invalid weights: must be a shape ({count},) array, got shape {array.shape}."
-            )
-        if not np.all(np.isfinite(array)) or np.any(array < 0.0):
-            raise ValueError("Invalid weights: must be finite and non-negative.")
-        if not np.any(array > 0.0):
-            raise ValueError("Invalid weights: must have at least one positive weight.")
-        return array
+        return components

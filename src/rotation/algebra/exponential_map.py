@@ -1,0 +1,188 @@
+import numpy as np
+from array_type import FloatArray
+
+from .._polynomial import QUADRATIC_TENSOR_ROWS
+from ..utils import SMALLEST_LENGTH
+from .unit_quaternion import UnitQuaternion
+
+_REDUCTION_THRESHOLD = np.pi * (1.0 + 8.0 * np.finfo(np.float64).eps)
+"""Length above which a rotation vector is wrapped, π plus the rounding of its norm."""
+
+
+class ExponentialMap:
+    """
+    The exponential map of SO(3), its logarithm, and the Jacobians of the exponential.
+
+    A rotation vector ``ω`` with angle ``θ = |ω|`` maps to the rotation by ``θ`` about
+    ``ω / θ``. Every method takes stacks with shape (..., 3), (..., 4), or (..., 3, 3)
+    and works on all of them at once. All formulas are closed form and accurate to a
+    few ulps at every angle, including 0 and π; see ``RodriguesCoefficients`` for how
+    the angle-dependent coefficients avoid cancellation.
+
+    The Jacobians follow the convention ``exp(ω + δ) ≈ exp(J_l(ω) δ) exp(ω)`` for the
+    left Jacobian and ``exp(ω + δ) ≈ exp(ω) exp(J_r(ω) δ)`` for the right Jacobian.
+    """
+
+    @staticmethod
+    def angles(vectors: FloatArray) -> FloatArray:
+        """
+        Return the length of each rotation vector, its rotation angle in radians.
+
+        Parameters
+        ----------
+        vectors : FloatArray
+            Rotation vectors with shape (..., 3).
+
+        Returns
+        -------
+        FloatArray
+            Angles with shape (...).
+        """
+        return np.hypot(np.hypot(vectors[..., 0], vectors[..., 1]), vectors[..., 2])
+
+    @staticmethod
+    def to_matrices(vectors: FloatArray) -> FloatArray:
+        """
+        Return the rotation matrix ``exp([ω]×)`` of each rotation vector, Rodrigues' formula.
+
+        It equals ``cos θ I + (sin θ / θ) [ω]× + ((1 - cos θ) / θ²) ω ωᵀ`` and is
+        evaluated through the unit quaternion of ``ω``, whose half-angle form has no
+        cancellation and needs one sine and one cosine.
+
+        Parameters
+        ----------
+        vectors : FloatArray
+            Rotation vectors with shape (..., 3), of any length.
+
+        Returns
+        -------
+        FloatArray
+            Rotation matrices with shape (..., 3, 3).
+        """
+        # Short stacks, and one vector, take the row-major quaternions of to_wxyz.
+        if vectors.size <= 3 * QUADRATIC_TENSOR_ROWS:
+            quaternions = ExponentialMap.to_wxyz(vectors)
+        else:
+            # Component-major quaternions feed the long-stack matrix products without
+            # a transpose; only the public quaternions need to be row-major.
+            rows = vectors.reshape(-1, 3)
+            components = np.empty((4, len(rows)), dtype=np.float64)
+            ExponentialMap._write_wxyz(rows, components.T)
+            quaternions = components.T.reshape(vectors.shape[:-1] + (4,))
+        return UnitQuaternion.to_matrices(quaternions, is_normalized=True)
+
+    @staticmethod
+    def to_wxyz(vectors: FloatArray) -> FloatArray:
+        """
+        Return the unit quaternion ``[cos(θ/2), sin(θ/2) ω/θ]`` of each rotation vector.
+
+        Parameters
+        ----------
+        vectors : FloatArray
+            Rotation vectors with shape (..., 3), of any length.
+
+        Returns
+        -------
+        FloatArray
+            Unit quaternions with shape (..., 4); the scalar part is negative for
+            angles beyond π.
+        """
+        # Lengths are hypotenuses, which never underflow to zero for a non-zero vector,
+        # so a zero length means a zero vector and any finite ratio then gives 0.
+        is_rows = vectors.ndim == 2
+        rows = vectors if is_rows else vectors.reshape(-1, 3)
+        quaternions = np.empty((len(rows), 4), dtype=np.float64)
+        ExponentialMap._write_wxyz(rows, quaternions)
+        if is_rows:
+            return quaternions
+        return quaternions.reshape(vectors.shape[:-1] + (4,))
+
+    @staticmethod
+    def _write_wxyz(rows: FloatArray, quaternions: FloatArray) -> None:
+        """Write the unit quaternions of rotation vectors (N, 3) into ``quaternions`` (N, 4), in any memory order."""
+        angles = np.hypot(np.hypot(rows[:, 0], rows[:, 1]), rows[:, 2])
+        halves = 0.5 * angles
+        ratios = np.sin(halves)
+        ratios /= np.maximum(angles, SMALLEST_LENGTH)
+        _ = np.cos(halves, out=quaternions[:, 0])
+        # One pass per component beats a broadcast over rows of three.
+        for index in range(3):
+            _ = np.multiply(rows[:, index], ratios, out=quaternions[:, index + 1])
+
+    @staticmethod
+    def from_wxyz(quaternions: FloatArray) -> FloatArray:
+        """
+        Return the rotation vector of each quaternion, the logarithm, with length in [0, π].
+
+        The angle is ``2 atan2(|v|, |w|)`` and the vector is ``v`` scaled by
+        ``angle / |v|``, which needs no series: both factors are accurate to a few
+        ulps at every angle. ``|v|`` is a hypotenuse, which is zero only for
+        ``v = 0``, where the result is the zero vector.
+
+        Parameters
+        ----------
+        quaternions : FloatArray
+            Quaternions with shape (..., 4), not necessarily normalized.
+
+        Returns
+        -------
+        FloatArray
+            Rotation vectors with shape (..., 3).
+        """
+        # q and -q are the same rotation; the sign of w picks the angle in [0, π].
+        vector_parts = quaternions[..., 1:]
+        scalars = quaternions[..., 0]
+        sines = np.hypot(
+            np.hypot(vector_parts[..., 0], vector_parts[..., 1]), vector_parts[..., 2]
+        )
+        scales = 2.0 * np.arctan2(sines, np.abs(scalars))
+        scales /= np.maximum(sines, SMALLEST_LENGTH)
+        scales = np.where(scalars < 0.0, -scales, scales)
+        return scales[..., np.newaxis] * vector_parts
+
+    @staticmethod
+    def from_matrices(matrices: FloatArray) -> FloatArray:
+        """
+        Return the rotation vector of each rotation matrix, the logarithm, with length in [0, π].
+
+        The matrix goes through its quaternion by Shepperd's method, which keeps full
+        precision near π, where formulas based on the trace or the antisymmetric part
+        alone lose the axis.
+
+        Parameters
+        ----------
+        matrices : FloatArray
+            Rotation matrices with shape (..., 3, 3).
+
+        Returns
+        -------
+        FloatArray
+            Rotation vectors with shape (..., 3).
+        """
+        return ExponentialMap.from_wxyz(UnitQuaternion.from_matrices(matrices))
+
+    @staticmethod
+    def reduce(vectors: FloatArray) -> FloatArray:
+        """
+        Return the rotation vector of each rotation whose length lies in [0, π].
+
+        Vectors already in range are returned bit for bit; longer ones are wrapped by
+        a multiple of 2π, which flips the direction when the wrapped angle is negative.
+        Lengths within a few ulps above π count as in range, so that a rotation by
+        almost exactly π keeps its direction instead of flipping on a rounding error.
+
+        Parameters
+        ----------
+        vectors : FloatArray
+            Rotation vectors with shape (..., 3), of any length.
+        """
+        angles = ExponentialMap.angles(vectors)
+        is_long = angles > _REDUCTION_THRESHOLD
+        if not np.any(is_long):
+            return vectors
+        wrapped = np.remainder(angles, 2.0 * np.pi)
+        wrapped = np.where(wrapped > np.pi, wrapped - 2.0 * np.pi, wrapped)
+        scales = np.where(is_long, wrapped / np.where(is_long, angles, 1.0), 1.0)
+        return np.where(
+            is_long[..., np.newaxis], scales[..., np.newaxis] * vectors, vectors
+        )

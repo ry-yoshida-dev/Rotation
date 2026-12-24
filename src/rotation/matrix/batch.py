@@ -1,17 +1,18 @@
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
-from typing import Self, override
+from dataclasses import dataclass
+from typing import ClassVar, Self, override
 
 import numpy as np
 import numpy.typing as npt
 from array_type import FloatArray
-from scipy.spatial.transform import Rotation
 
+from ..algebra import SpecialOrthogonalMatrix
+from ..arithmetic import RotationArithmetic
 from ..batch import BatchRotation
 from ..utils import to_readonly_array
+from .arithmetic import MatrixArithmetic
 from .single import RotationMatrix
-from .special_orthogonal import SpecialOrthogonalMatrix
 
 
 @dataclass(frozen=True, eq=False)
@@ -35,6 +36,8 @@ class RotationMatrices(BatchRotation[RotationMatrix]):
 
     value: FloatArray
 
+    _arithmetic: ClassVar[RotationArithmetic] = MatrixArithmetic()
+
     def __post_init__(self) -> None:
         """Validate the matrices and store a read-only float64 copy of them."""
         matrices = RotationMatrices._as_matrices(self.value)
@@ -44,7 +47,7 @@ class RotationMatrices(BatchRotation[RotationMatrix]):
     @classmethod
     def from_approximate_matrices_by_svd(cls, value: npt.ArrayLike) -> Self:
         """
-        Create the rotation matrix closest to each approximate one in the Frobenius norm.
+        Create the rotation matrices closest to approximate ones in the Frobenius norm, by singular value decomposition.
 
         Parameters
         ----------
@@ -54,17 +57,20 @@ class RotationMatrices(BatchRotation[RotationMatrix]):
         Raises
         ------
         ValueError
-            If ``value`` does not have shape (N, 3, 3).
+            If ``value`` does not have shape (N, 3, 3) or is not finite.
         """
-        matrices = RotationMatrices._as_matrices(value)
-        return cls(value=SpecialOrthogonalMatrix.project_by_svd(matrices))
+        matrices = cls._as_finite_approximation(value)
+        return cls._from_layout(SpecialOrthogonalMatrix.project_by_svd(matrices))
 
     @classmethod
     def from_approximate_matrices_by_qr(cls, value: npt.ArrayLike) -> Self:
         """
-        Create rotation matrices from approximate ones by QR decomposition.
+        Create rotation matrices from approximate ones by Gram–Schmidt orthonormalization of the columns, the QR decomposition.
 
-        Each result keeps the direction of its first column.
+        Each result keeps the direction of its first column. It is cheaper than
+        ``from_approximate_matrices_by_svd`` but not the closest rotation in general.
+        Gram–Schmidt is undefined when the first two columns are linearly dependent,
+        so such input is rejected rather than turned into an arbitrary rotation.
 
         Parameters
         ----------
@@ -74,10 +80,16 @@ class RotationMatrices(BatchRotation[RotationMatrix]):
         Raises
         ------
         ValueError
-            If ``value`` does not have shape (N, 3, 3).
+            If ``value`` does not have shape (N, 3, 3) or is not finite, or if the
+            first two columns of a matrix are linearly dependent.
         """
-        matrices = RotationMatrices._as_matrices(value)
-        return cls(value=SpecialOrthogonalMatrix.project_by_qr(matrices))
+        matrices = cls._as_finite_approximation(value)
+        projected = SpecialOrthogonalMatrix.project_by_qr(matrices)
+        if not np.isfinite(projected).all():
+            raise ValueError(
+                "Invalid approximate matrices: the first two columns must be linearly independent."
+            )
+        return cls._from_layout(projected)
 
     @property
     def x_axes(self) -> FloatArray:
@@ -96,30 +108,7 @@ class RotationMatrices(BatchRotation[RotationMatrix]):
 
     @override
     def _single_with_value(self, value: FloatArray) -> RotationMatrix:
-        return RotationMatrix(value=value)
-
-    @property
-    @override
-    def rotation_matrix(self) -> FloatArray:
-        """Return the stored matrices with shape (N, 3, 3)."""
-        return self.value
-
-    @override
-    def _value_from_scipy(self, rotation: Rotation) -> FloatArray:
-        return rotation.as_matrix().reshape(-1, 3, 3)
-
-    @override
-    def _with_value(self, value: FloatArray) -> Self:
-        return replace(self, value=value)
-
-    @override
-    def _to_scipy(self) -> Rotation:
-        return Rotation.from_matrix(np.array(self.value).reshape(-1, 3, 3))
-
-    @classmethod
-    @override
-    def _from_scipy(cls, rotation: Rotation) -> Self:
-        return cls(value=rotation.as_matrix().reshape(-1, 3, 3))
+        return RotationMatrix._trusted({"value": value})
 
     @staticmethod
     def _as_matrices(value: npt.ArrayLike) -> FloatArray:
@@ -128,4 +117,11 @@ class RotationMatrices(BatchRotation[RotationMatrix]):
             raise ValueError(
                 f"Invalid rotation matrices: must be a shape (N, 3, 3) array, got shape {matrices.shape}."
             )
+        return matrices
+
+    @staticmethod
+    def _as_finite_approximation(value: npt.ArrayLike) -> FloatArray:
+        matrices = RotationMatrices._as_matrices(value)
+        if not np.isfinite(matrices).all():
+            raise ValueError("Invalid approximate matrices: must be finite.")
         return matrices

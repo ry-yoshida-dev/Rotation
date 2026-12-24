@@ -7,7 +7,7 @@ resolution-markers = [
 ]
 
 [options]
-exclude-newer = "2026-12-15T02:40:00.997369Z"
+exclude-newer = "2026-12-17T11:46:01.936616Z"
 exclude-newer-span = "P7D"
 
 [[package]]
@@ -449,12 +449,11 @@ wheels = [
 
 [[package]]
 name = "rotation"
-version = "0.0.1"
+version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "array-type" },
     { name = "numpy" },
-    { name = "scipy" },
 ]
 
 [package.dev-dependencies]
@@ -463,6 +462,7 @@ dev = [
     { name = "mypy" },
     { name = "pytest" },
     { name = "ruff" },
+    { name = "scipy" },
     { name = "scipy-stubs" },
 ]
 
@@ -470,7 +470,6 @@ dev = [
 requires-dist = [
     { name = "array-type", git = "https://github.com/ry-yoshida-dev/ArrayType.git?rev=9000dfb88da405c2bff976895afdfff6a76096b4" },
     { name = "numpy", specifier = ">=2.2" },
-    { name = "scipy", specifier = ">=1.14" },
 ]
 
 [package.metadata.requires-dev]
@@ -479,6 +478,7 @@ dev = [
     { name = "mypy", specifier = ">=2.4.1" },
     { name = "pytest", specifier = ">=8.0" },
     { name = "ruff", specifier = ">=0.17.3" },
+    { name = "scipy", specifier = ">=1.14" },
     { name = "scipy-stubs", specifier = ">=1.17.1.5" },
 ]
 

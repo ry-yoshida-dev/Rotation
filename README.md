@@ -2,7 +2,7 @@
 
 ## Overview
 
-`rotation` is a Python package for 3D rotations as mathematical objects in SO(3). Every representation converts into every other, and they share one set of operations: composition with `@`, inverse, powers, applying to vectors, the angle between rotations, uniform random sampling, and estimation from vector correspondences (Kabsch). Every representation also returns plain NumPy arrays in every form (`rotation_matrix`, `rotation_vector`, `wxyz`, `xyzw`) for use with other libraries. Each representation also has a batch class that processes N rotations at once with vectorized operations. Coordinate handedness and Euler angles are out of scope.
+`rotation` is a Python package for 3D rotations as mathematical objects in SO(3). Every representation converts into every other, and they share one set of operations: composition with `@`, inverse, powers, applying to vectors, the angle between rotations, uniform random sampling, and estimation from vector correspondences (Kabsch). Results are accurate to a few ulps at every angle. Every representation also returns plain NumPy arrays in every form (`rotation_matrix`, `rotation_vector`, `wxyz`, `xyzw`) for use with other libraries. Each representation also has a batch class that processes N rotations at once with vectorized operations. Coordinate handedness and Euler angles are out of scope.
 
 | Representation | Single | Batch | Stored value of one rotation |
 | --- | --- | --- | --- |

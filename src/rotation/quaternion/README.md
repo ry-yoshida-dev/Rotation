@@ -10,6 +10,7 @@ Rotations stored as unit quaternions in the component order of their `Quaternion
 |-----------|-------------|
 | [single.py](./single.py) | `Quaternion`, one unit quaternion. |
 | [batch.py](./batch.py) | `Quaternions`, N unit quaternions. |
+| [arithmetic.py](./arithmetic.py) | `QuaternionArithmetic`, Hamilton products and conjugates in scalar-first order. |
 | [format.py](./format.py) | `QuaternionFormat`, the component order. |
 
 ## Examples

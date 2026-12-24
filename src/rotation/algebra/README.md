@@ -1,0 +1,30 @@
+# algebra
+
+## Overview
+
+Closed-form kernels of SO(3) on raw NumPy stacks of shape (..., 3), (..., 4), or (..., 3, 3). They do not validate their inputs; the rotation classes do.
+
+## Components
+
+| Component | Description |
+|-----------|-------------|
+| [exponential_map.py](./exponential_map.py) | `ExponentialMap`, the exponential and logarithm between rotation vectors, matrices, and quaternions. |
+| [unit_quaternion.py](./unit_quaternion.py) | `UnitQuaternion`, Hamilton products, conversions to and from matrices, angles, and dominant eigenvectors. |
+| [special_orthogonal.py](./special_orthogonal.py) | `SpecialOrthogonalMatrix`, validation, determinants, angles, and rotations fitted to approximate matrices. |
+| [shortest_arc.py](./shortest_arc.py) | `ShortestArc`, the smallest rotation between two directions. |
+| [skew_symmetric.py](./skew_symmetric.py) | `SkewSymmetricMatrix`, the hat and vee maps. |
+
+## Examples
+
+```python
+import numpy as np
+
+from rotation.algebra import ExponentialMap, UnitQuaternion
+
+steps = np.array([[1e-9, 0.0, 0.0], [0.0, 0.0, np.pi]])
+matrices = ExponentialMap.to_matrices(steps)
+print(ExponentialMap.from_matrices(matrices))  # both steps, to the last digit
+print(
+    UnitQuaternion.from_matrices(matrices)
+)  # [[1.0, 5e-10, 0, 0], [6e-17, 0, 0, 1.0]]
+```

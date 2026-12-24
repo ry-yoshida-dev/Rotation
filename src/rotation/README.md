@@ -2,17 +2,23 @@
 
 ## Overview
 
-Immutable rotations in SO(3). Each representation stores a validated, read-only float64 `value` and shares the operations of its abstract class. Equality is identity-based, so compare rotations with `is_close`.
+Immutable rotations in SO(3) as matrices, rotation vectors, and quaternions, single or batched, with the operations they share. Array accessors are read-only. Compare rotations with `is_close`.
 
 ## Components
 
 | Component | Description |
 |-----------|-------------|
-| [representation.py](./representation.py) | `RotationRepresentation`, the operations every representation shares: array forms of each representation, inverse, powers, and applying to vectors. |
-| [single.py](./single.py) | `SingleRotation`, one rotation: conversion, identity, random sampling, alignment of vectors, composition, angles, and comparison. |
-| [batch.py](./batch.py) | `BatchRotation`, N rotations: the same operations vectorized, plus the mean, indexing, and iteration. |
-| [matrix](./matrix/README.md) | Rotation matrices and projections of approximate matrices onto SO(3). |
-| [vector](./vector/README.md) | Rotation vectors (axis–angle) and their skew-symmetric matrices. |
+| [representation.py](./representation.py) | `RotationRepresentation`, the operations every representation shares: array forms, inverse, powers, and applying to vectors. |
+| [single.py](./single.py) | `SingleRotation`, one rotation: conversion, identity, random sampling, vector alignment, composition, angles, and comparison. |
+| [batch.py](./batch.py) | `BatchRotation`, N rotations: the same operations vectorized, plus means, indexing, and iteration. |
+| [arithmetic.py](./arithmetic.py) | `RotationArithmetic`, the closed-form arithmetic of one representation's arrays, shared by its single and batch classes. |
+| [array_form.py](./array_form.py) | `ArrayForm`, the array forms a rotation can take. |
+| [validation.py](./validation.py) | `InputValidation`, checks of caller-supplied arrays and scalars. |
+| [matrix](./matrix/README.md) | Rotation matrices. |
+| [vector](./vector/README.md) | Rotation vectors (axis–angle). |
 | [quaternion](./quaternion/README.md) | Unit quaternions and their component order. |
+| [algebra](./algebra/README.md) | Array-level kernels of SO(3): exponential map, quaternions, matrix checks and nearest rotations, shortest arcs. |
+| [_polynomial](./_polynomial/README.md) | Private polynomial formulas and their evaluation on stacks. |
+| [estimation](./estimation/README.md) | Rotation means and vector alignment. |
 | [types.py](./types.py) | `FloatArray` and `BoolArray`, re-exported from `array_type`. |
-| [utils.py](./utils.py) | Read-only copies stored by every container, and vector norms. |
+| [utils.py](./utils.py) | Read-only arrays, typed vector products, and the chunking helper shared by every module. |
