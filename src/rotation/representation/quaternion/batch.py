@@ -9,13 +9,16 @@ import numpy as np
 import numpy.typing as npt
 from array_type import FloatArray
 
-from ..algebra import NearestRotationSolver, UnitQuaternion
-from ..arithmetic import RotationArithmetic
-from ..batch import BatchRotation
-from ..readonly_array import as_readonly, to_readonly_array
-from ..single import DEGENERACY_TOLERANCE, SingleRotation
-from ..validation import InputValidation
-from ..vector_products import unit_vectors, vector_norms
+from ...algebra import NearestRotationSolver, UnitQuaternion
+from ...algebra.vector_products import unit_vectors, vector_norms
+from ..base import (
+    DEGENERACY_TOLERANCE,
+    BatchRotation,
+    InputValidation,
+    RotationArithmetic,
+    SingleRotation,
+)
+from ..base.readonly_array import as_readonly, to_readonly_array
 from .arithmetic import QuaternionArithmetic
 from .format import QuaternionFormat
 from .single import NORM_TOLERANCE, UNIT_TOLERANCE, Quaternion

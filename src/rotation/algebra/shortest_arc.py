@@ -3,8 +3,8 @@ import math
 import numpy as np
 from array_type import FloatArray
 
-from ..evaluation_path import float_list, is_single
-from ..vector_products import cross_products, dot_products, unit_vectors, vector_norms
+from .evaluation_path import float_list, is_single
+from .vector_products import cross_products, dot_products, unit_vectors, vector_norms
 
 _OPPOSITE_TOLERANCE = 8.0 * float(np.finfo(np.float64).eps)
 """Sine of the angle below which obtuse directions count as opposite, the rounding of their normalization."""

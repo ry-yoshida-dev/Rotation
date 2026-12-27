@@ -18,7 +18,7 @@ Rotations stored as unit quaternions in the component order of their `Quaternion
 ```python
 import numpy as np
 
-from rotation.quaternion import Quaternion, QuaternionFormat
+from rotation import Quaternion, QuaternionFormat
 
 quaternion = Quaternion(
     value=np.array([0.0, 0.0, 0.0, -1.0]), format=QuaternionFormat.XYZW

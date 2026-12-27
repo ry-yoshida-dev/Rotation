@@ -7,10 +7,9 @@ import numpy as np
 import numpy.typing as npt
 from array_type import FloatArray
 
-from ..algebra import NearestRotationSolver, SpecialOrthogonalMatrix
-from ..arithmetic import RotationArithmetic
-from ..readonly_array import to_readonly_array
-from ..single import SingleRotation
+from ...algebra import NearestRotationSolver, SpecialOrthogonalMatrix
+from ..base import RotationArithmetic, SingleRotation
+from ..base.readonly_array import to_readonly_array
 from .arithmetic import MatrixArithmetic
 
 

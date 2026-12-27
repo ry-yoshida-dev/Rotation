@@ -8,12 +8,10 @@ import numpy as np
 import numpy.typing as npt
 from array_type import FloatArray
 
-from ..algebra import ExponentialMap, SkewSymmetricMatrix
-from ..arithmetic import RotationArithmetic
-from ..batch import BatchRotation
-from ..readonly_array import as_readonly, to_readonly_array
-from ..validation import InputValidation
-from ..vector_products import unit_vectors
+from ...algebra import ExponentialMap, SkewSymmetricMatrix
+from ...algebra.vector_products import unit_vectors
+from ..base import BatchRotation, InputValidation, RotationArithmetic
+from ..base.readonly_array import as_readonly, to_readonly_array
 from .arithmetic import RotationVectorArithmetic
 from .single import RotationVector
 

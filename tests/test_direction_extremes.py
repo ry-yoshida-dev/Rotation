@@ -17,7 +17,7 @@ from rotation import (
     ShortestArc,
     UnitQuaternion,
 )
-from rotation.vector_products import matrix_vector_products
+from rotation.algebra.vector_products import matrix_vector_products
 
 LENGTHS = [5e-324, 1e-310, 1e-200, 1e-9, 1.0, 1e200, 1e308]
 """Lengths whose squares underflow, are ordinary, or overflow."""

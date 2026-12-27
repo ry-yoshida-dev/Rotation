@@ -11,7 +11,6 @@ Rotations stored as 3×3 matrices in SO(3), in the column-vector convention `v_n
 | [single.py](./single.py) | `RotationMatrix`, one rotation matrix. |
 | [batch.py](./batch.py) | `RotationMatrices`, N rotation matrices. |
 | [arithmetic.py](./arithmetic.py) | `MatrixArithmetic`, composition by matrix products and inversion by transposition. |
-| [special_orthogonal.py](./special_orthogonal.py) | `SpecialOrthogonalMatrix`, re-exported from `algebra`. |
 | [protocol.py](./protocol.py) | Structural type of rotation matrix containers. |
 
 ## Examples
@@ -19,7 +18,7 @@ Rotations stored as 3×3 matrices in SO(3), in the column-vector convention `v_n
 ```python
 import numpy as np
 
-from rotation.matrix import RotationMatrix
+from rotation import RotationMatrix
 
 noisy = np.eye(3) + 1e-3 * np.random.default_rng(0).standard_normal((3, 3))
 fitted = RotationMatrix.from_approximate_matrix(noisy)  # the nearest rotation

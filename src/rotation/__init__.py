@@ -7,19 +7,25 @@ from .algebra import (
     SpecialOrthogonalMatrix,
     UnitQuaternion,
 )
-from .batch import BatchRotation
 from .estimation import (
     ConvergenceCriteria,
     ResidualNorm,
     RotationAverager,
     RotationDistance,
 )
-from .matrix import RotationMatrices, RotationMatrix
-from .perturbation import Perturbation
-from .quaternion import Quaternion, QuaternionFormat, Quaternions
-from .representation import RotationRepresentation
-from .single import SingleRotation
-from .vector import RotationVector, RotationVectors
+from .representation import (
+    BatchRotation,
+    Perturbation,
+    Quaternion,
+    QuaternionFormat,
+    Quaternions,
+    RotationMatrices,
+    RotationMatrix,
+    RotationRepresentation,
+    RotationVector,
+    RotationVectors,
+    SingleRotation,
+)
 
 __all__ = [
     "BatchRotation",

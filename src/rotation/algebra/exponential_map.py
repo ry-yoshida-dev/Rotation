@@ -3,8 +3,8 @@ import math
 import numpy as np
 from array_type import FloatArray
 
-from .._polynomial import QUADRATIC_TENSOR_ROWS
-from ..evaluation_path import SMALLEST_LENGTH, float_list, is_single
+from .evaluation_path import SMALLEST_LENGTH, float_list, is_single
+from .polynomial import QUADRATIC_TENSOR_ROWS
 from .rodrigues_coefficients import RodriguesCoefficients
 from .unit_quaternion import UnitQuaternion
 
@@ -18,9 +18,10 @@ class ExponentialMap:
 
     A rotation vector ``ω`` with angle ``θ = |ω|`` maps to the rotation by ``θ`` about
     ``ω / θ``. Every method takes stacks with shape (..., 3), (..., 4), or (..., 3, 3)
-    and works on all of them at once, in float64 whatever the input's dtype. All formulas are closed form and accurate to a
-    few ulps at every angle, including 0 and π; see ``RodriguesCoefficients`` for how
-    the angle-dependent coefficients avoid cancellation.
+    and works on all of them at once, in float64 whatever the input's dtype. All
+    formulas are closed form and accurate to a few ulps at every angle, including 0
+    and π; see ``RodriguesCoefficients`` for how the angle-dependent coefficients
+    avoid cancellation.
 
     The Jacobians follow the convention ``exp(ω + δ) ≈ exp(J_l(ω) δ) exp(ω)`` for the
     left Jacobian and ``exp(ω + δ) ≈ exp(ω) exp(J_r(ω) δ)`` for the right Jacobian.

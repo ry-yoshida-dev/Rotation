@@ -3,10 +3,10 @@ import math
 import numpy as np
 from array_type import FloatArray
 
-from ..evaluation_path import float_list, is_single
-from ..vector_products import cross_products, dot_products, vector_norms
+from .evaluation_path import float_list, is_single
 from .nearest_rotation_solver import NearestRotationSolver
 from .unit_quaternion import UnitQuaternion
+from .vector_products import cross_products, dot_products, vector_norms
 
 _RELATIVE_TOLERANCE = 1e-5
 """Relative tolerance of the checks, kept from their original ``numpy.allclose`` form."""
