@@ -5,7 +5,13 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from rotation import Quaternion, QuaternionFormat, RotationMatrix, RotationVector
+from rotation import (
+    Quaternion,
+    QuaternionFormat,
+    Quaternions,
+    RotationMatrix,
+    RotationVector,
+)
 
 WXYZ = QuaternionFormat.WXYZ
 XYZW = QuaternionFormat.XYZW
@@ -197,3 +203,18 @@ class TestQuaternionAlgebra:
         canonical = negative.canonical()
         np.testing.assert_allclose(canonical.value, [0.0, 0.0, 0.0, 1.0])
         assert canonical.is_close(negative)
+
+
+def test_conversion_normalizes_loosely_normalized_quaternions() -> None:
+    """
+    Verify quaternions whose norm deviates from 1 within the accepted tolerance.
+
+    Output: a norm of 1 up to rounding, alone, gathered, and in a batch.
+    """
+    loose = Quaternion(
+        value=np.array([1.0 + 5e-6, 0.0, 0.0, 0.0]), format=QuaternionFormat.WXYZ
+    )
+    single = Quaternion.from_rotation(loose, format=QuaternionFormat.XYZW)
+    np.testing.assert_allclose(np.linalg.norm(single.value), 1.0, rtol=1e-15)
+    gathered = Quaternions.from_rotations([loose, loose.inverse])
+    np.testing.assert_allclose(np.linalg.norm(gathered.value, axis=1), 1.0, rtol=1e-15)

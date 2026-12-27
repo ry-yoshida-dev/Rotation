@@ -18,10 +18,7 @@ from ..validation import InputValidation
 from ..vector_products import unit_vectors, vector_norms
 from .arithmetic import QuaternionArithmetic
 from .format import QuaternionFormat
-from .single import NORM_TOLERANCE, Quaternion
-
-_UNIT_TOLERANCE = 8.0 * float(np.finfo(np.float64).eps)
-"""Deviation of norms from 1 within which quaternions count as normalized up to rounding."""
+from .single import NORM_TOLERANCE, UNIT_TOLERANCE, Quaternion
 
 
 @dataclass(frozen=True, eq=False)
@@ -64,13 +61,13 @@ class Quaternions(BatchRotation[Quaternion]):
             )
         object.__setattr__(self, "value", to_readonly_array(components))
         # The norms are at hand, so the mean need not recompute them to skip normalization.
-        object.__setattr__(self, "_is_unit", deviation <= _UNIT_TOLERANCE)
+        object.__setattr__(self, "_is_unit", deviation <= UNIT_TOLERANCE)
 
     @cached_property
     def _is_unit(self) -> bool:
         """Whether every quaternion is normalized up to rounding."""
         deviations: FloatArray = np.abs(vector_norms(self._wxyz) - 1.0)
-        return bool(np.all(deviations <= _UNIT_TOLERANCE))
+        return bool(np.all(deviations <= UNIT_TOLERANCE))
 
     @cached_property
     @override
