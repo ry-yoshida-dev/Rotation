@@ -3,7 +3,8 @@ import math
 import numpy as np
 from array_type import FloatArray
 
-from ..utils import cross_products, dot_products, float_list, is_single, vector_norms
+from ..evaluation_path import float_list, is_single
+from ..vector_products import cross_products, dot_products, vector_norms
 from .nearest_rotation_solver import NearestRotationSolver
 from .unit_quaternion import UnitQuaternion
 

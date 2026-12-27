@@ -4,7 +4,7 @@ import numpy as np
 from array_type import FloatArray
 
 from .._polynomial import QUADRATIC_TENSOR_ROWS
-from ..utils import SMALLEST_LENGTH, float_list, is_single
+from ..evaluation_path import SMALLEST_LENGTH, float_list, is_single
 from .rodrigues_coefficients import RodriguesCoefficients
 from .unit_quaternion import UnitQuaternion
 

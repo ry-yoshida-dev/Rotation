@@ -12,7 +12,8 @@ from ..algebra import (
     SpecialOrthogonalMatrix,
     UnitQuaternion,
 )
-from ..utils import dot_products, matrix_vector_products, row_slices, vector_norms
+from ..evaluation_path import row_slices
+from ..vector_products import dot_products, matrix_vector_products, vector_norms
 
 
 class VectorAlignment:

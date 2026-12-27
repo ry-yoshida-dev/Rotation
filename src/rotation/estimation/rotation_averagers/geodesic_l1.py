@@ -5,7 +5,7 @@ import numpy as np
 from array_type import FloatArray
 
 from ...algebra import ExponentialMap
-from ...utils import vector_norms
+from ...vector_products import vector_norms
 from ..convergence_criteria import ConvergenceCriteria
 from ..rotation_averager import RotationAverager
 from ..tangent_iteration import TangentIteration

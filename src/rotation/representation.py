@@ -14,8 +14,9 @@ from .algebra import ExponentialMap, SkewSymmetricMatrix, UnitQuaternion
 from .arithmetic import RotationArithmetic
 from .array_form import ArrayForm
 from .perturbation import Perturbation
-from .utils import as_readonly, matrix_vector_products, vector_norms
+from .readonly_array import as_readonly
 from .validation import InputValidation
+from .vector_products import matrix_vector_products, vector_norms
 
 _FIELD_NAMES: dict[type, frozenset[str]] = {}
 """Names of the dataclass fields of each concrete class, filled on first use."""

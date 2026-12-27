@@ -12,8 +12,9 @@ from array_type import FloatArray
 from ..algebra import NearestRotationSolver, UnitQuaternion
 from ..arithmetic import RotationArithmetic
 from ..batch import BatchRotation
+from ..readonly_array import as_readonly, to_readonly_array
 from ..single import DEGENERACY_TOLERANCE, SingleRotation
-from ..utils import as_readonly, to_readonly_array, vector_norms
+from ..vector_products import vector_norms
 from .arithmetic import QuaternionArithmetic
 from .format import QuaternionFormat
 from .single import NORM_TOLERANCE, Quaternion

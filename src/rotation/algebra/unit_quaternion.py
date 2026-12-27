@@ -5,7 +5,8 @@ import numpy as np
 from array_type import FloatArray
 
 from .._polynomial import BilinearMap, QuadraticMap, QuaternionPolynomials
-from ..utils import float_list, is_single, vector_norms
+from ..evaluation_path import float_list, is_single
+from ..vector_products import vector_norms
 
 _SHEPPERD_ROW_LISTS: tuple[tuple[int, ...], ...] = (
     (0, 4, 5, 6),

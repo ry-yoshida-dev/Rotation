@@ -11,8 +11,8 @@ from array_type import FloatArray
 from ..algebra import ExponentialMap, SkewSymmetricMatrix
 from ..arithmetic import RotationArithmetic
 from ..matrix import RotationMatrix
+from ..readonly_array import as_readonly, to_readonly_array
 from ..single import SingleRotation
-from ..utils import as_readonly, to_readonly_array
 from .arithmetic import RotationVectorArithmetic
 
 

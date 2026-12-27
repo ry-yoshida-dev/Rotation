@@ -9,8 +9,8 @@ from array_type import FloatArray
 
 from ..algebra import NearestRotationSolver, SpecialOrthogonalMatrix
 from ..arithmetic import RotationArithmetic
+from ..readonly_array import to_readonly_array
 from ..single import SingleRotation
-from ..utils import to_readonly_array
 from .arithmetic import MatrixArithmetic
 
 

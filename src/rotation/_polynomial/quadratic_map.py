@@ -5,7 +5,7 @@ from typing import cast
 import numpy as np
 from array_type import FloatArray
 
-from ..utils import CHUNK_ROWS, row_slices
+from ..evaluation_path import CHUNK_ROWS, row_slices
 
 type QuadraticFormula = Callable[[Sequence[FloatArray]], Sequence[FloatArray]]
 """Quadratic formula evaluated on one array per component, such as a quaternion's matrix."""

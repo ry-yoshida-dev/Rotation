@@ -30,7 +30,7 @@ from rotation._polynomial import (
     QuadraticMap,
     QuaternionPolynomials,
 )
-from rotation.utils import CHUNK_ROWS
+from rotation.evaluation_path import CHUNK_ROWS
 
 # Lengths on both sides of every path boundary: floats (1), row-major outer products
 # up to the quadratic and bilinear limits, component-major products beyond, and more
