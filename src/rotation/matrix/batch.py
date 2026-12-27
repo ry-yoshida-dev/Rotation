@@ -31,7 +31,8 @@ class RotationMatrices(BatchRotation[RotationMatrix]):
     ------
     ValueError
         If ``value`` does not have shape (N, 3, 3), or if a matrix is not orthogonal
-        or does not have determinant +1, within an absolute tolerance of 1e-6.
+        or does not have determinant +1, within the tolerance of
+        ``SpecialOrthogonalMatrix.validate``.
     """
 
     value: FloatArray

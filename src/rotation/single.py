@@ -73,7 +73,10 @@ class SingleRotation(RotationRepresentation, ABC):
         optimum is not unique, because every pair is collinear (including a single
         pair) or the weighted correlation vanishes, it returns the optimal rotation
         of smallest angle: the smallest rotation that maps the source direction onto
-        the target direction, or the identity. Use it to align point sets, after
+        the target direction, or the identity. When the best orthogonal fit is a
+        reflection with equal smallest singular values, such as targets opposite to
+        sources in every direction, several rotations are equally good and one of
+        them is returned. Use it to align point sets, after
         subtracting each set's (weighted) centroid.
 
         Parameters
