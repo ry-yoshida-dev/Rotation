@@ -9,8 +9,8 @@ class RodriguesCoefficients:
     """
     Scalar functions of the rotation angle that appear in Rodrigues-type formulas.
 
-    Every function takes angles with any shape and returns values with the same
-    shape, accurate to a few ulps over the whole range, including at and near zero.
+    Every function takes angles with any shape and returns float64 values with the
+    same shape, accurate to a few ulps over the whole range, including at and near zero.
     Ratios that are well conditioned, such as ``sin(θ) / θ``, are evaluated directly
     with their limit substituted at zero. Ratios that suffer cancellation, such as
     ``(θ - sin θ) / θ³``, switch to a Taylor series below an angle where the series
@@ -55,6 +55,7 @@ class RodriguesCoefficients:
         angles : FloatArray
             Angles θ in radians with any shape.
         """
+        angles = np.asarray(angles, dtype=np.float64)
         return RodriguesCoefficients._ratio(np.sin(angles), angles, 1.0)
 
     @staticmethod
@@ -69,6 +70,7 @@ class RodriguesCoefficients:
         angles : FloatArray
             Angles θ in radians with any shape.
         """
+        angles = np.asarray(angles, dtype=np.float64)
         return RodriguesCoefficients._ratio(np.sin(0.5 * angles), angles, 0.5)
 
     @staticmethod
@@ -96,6 +98,7 @@ class RodriguesCoefficients:
         angles : FloatArray
             Angles θ in radians with any shape.
         """
+        angles = np.asarray(angles, dtype=np.float64)
         squares = angles * angles
         is_series = np.abs(angles) < RodriguesCoefficients._REMAINDER_SERIES_LIMIT
         series = RodriguesCoefficients._horner(
@@ -118,6 +121,7 @@ class RodriguesCoefficients:
         angles : FloatArray
             Angles θ in radians with any shape.
         """
+        angles = np.asarray(angles, dtype=np.float64)
         squares = angles * angles
         is_series = np.abs(angles) < RodriguesCoefficients._COTANGENT_SERIES_LIMIT
         series = RodriguesCoefficients._horner(

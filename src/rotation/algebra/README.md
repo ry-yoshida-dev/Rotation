@@ -2,7 +2,7 @@
 
 ## Overview
 
-Closed-form kernels of SO(3) on raw NumPy stacks of shape (..., 3), (..., 4), or (..., 3, 3). They do not validate their inputs; the rotation classes do.
+Closed-form kernels of SO(3) on raw NumPy stacks of shape (..., 3), (..., 4), or (..., 3, 3). They evaluate in float64 whatever the input's dtype, and do not validate their inputs; the rotation classes do.
 
 ## Components
 
