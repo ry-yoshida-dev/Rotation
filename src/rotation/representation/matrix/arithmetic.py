@@ -3,7 +3,7 @@ from typing import ClassVar, cast, override
 import numpy as np
 from array_type import FloatArray
 
-from ...algebra import ExponentialMap, SpecialOrthogonalMatrix, UnitQuaternion
+from ...algebra import ExponentialMap, SpecialOrthogonalAlgebra, UnitQuaternionAlgebra
 from ..base import ArrayForm, RotationArithmetic
 
 
@@ -28,7 +28,7 @@ class MatrixArithmetic(RotationArithmetic):
 
     @override
     def to_wxyz(self, values: FloatArray) -> FloatArray:
-        return UnitQuaternion.from_matrices(values)
+        return UnitQuaternionAlgebra.from_matrices(values)
 
     @override
     def from_rotation_matrices(self, matrices: FloatArray) -> FloatArray:
@@ -40,7 +40,7 @@ class MatrixArithmetic(RotationArithmetic):
 
     @override
     def from_wxyz(self, quaternions: FloatArray) -> FloatArray:
-        return UnitQuaternion.to_matrices(quaternions)
+        return UnitQuaternionAlgebra.to_matrices(quaternions)
 
     @override
     def compose(self, left: FloatArray, right: FloatArray) -> FloatArray:
@@ -52,7 +52,7 @@ class MatrixArithmetic(RotationArithmetic):
             FloatArray,
             np.matmul(np.swapaxes(left, -1, -2), right),
         )
-        return SpecialOrthogonalMatrix.angles(relative)
+        return SpecialOrthogonalAlgebra.angles(relative)
 
     @override
     def inverse(self, values: FloatArray) -> FloatArray:
@@ -60,4 +60,4 @@ class MatrixArithmetic(RotationArithmetic):
 
     @override
     def angles(self, values: FloatArray) -> FloatArray:
-        return SpecialOrthogonalMatrix.angles(values)
+        return SpecialOrthogonalAlgebra.angles(values)

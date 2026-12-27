@@ -10,13 +10,13 @@ import numpy as np
 import numpy.typing as npt
 from array_type import FloatArray
 
-from ...algebra import ExponentialMap, SkewSymmetricMatrix, UnitQuaternion
+from ...algebra import ExponentialMap, SkewSymmetricConverter, UnitQuaternionAlgebra
 from ...algebra.vector_products import matrix_vector_products, vector_norms
 from .arithmetic import RotationArithmetic
 from .array_form import ArrayForm
+from .input_validator import InputValidator
 from .perturbation import Perturbation
 from .readonly_array import as_readonly
-from .validation import InputValidation
 
 _FIELD_NAMES: dict[type, frozenset[str]] = {}
 """Names of the dataclass fields of each concrete class, filled on first use."""
@@ -225,7 +225,7 @@ class RotationRepresentation(ABC):
         ValueError
             If ``exponent`` is infinite or NaN.
         """
-        value = InputValidation.finite_scalar(exponent, "exponent")
+        value = InputValidator.finite_scalar(exponent, "exponent")
         if value == 1.0:
             return self._with_layout(self._converted_layout(self))
         if value == -1.0:
@@ -292,13 +292,13 @@ class RotationRepresentation(ABC):
         rotated = self.apply(vectors)
         match perturbation:
             case Perturbation.LEFT:
-                return -SkewSymmetricMatrix.from_vectors(rotated)
+                return -SkewSymmetricConverter.from_vectors(rotated)
             case Perturbation.RIGHT:
-                skews = SkewSymmetricMatrix.from_vectors(self._as_vectors(vectors))
+                skews = SkewSymmetricConverter.from_vectors(self._as_vectors(vectors))
                 return -cast(FloatArray, np.matmul(self.rotation_matrix, skews))
             case Perturbation.ROTATION_VECTOR:
                 jacobians = ExponentialMap.left_jacobians(self.rotation_vector)
-                skews = SkewSymmetricMatrix.from_vectors(rotated)
+                skews = SkewSymmetricConverter.from_vectors(rotated)
                 return -cast(FloatArray, np.matmul(skews, jacobians))
 
     def _scaled_layout(self, exponents: float | FloatArray) -> FloatArray:
@@ -315,24 +315,24 @@ class RotationRepresentation(ABC):
     ) -> FloatArray:
         """Return ``self ∘ (self⁻¹ ∘ other) ** fractions`` in the canonical layout."""
         relative = ExponentialMap.from_wxyz(
-            UnitQuaternion.relative(self._unit_wxyz, other._unit_wxyz)
+            UnitQuaternionAlgebra.relative(self._unit_wxyz, other._unit_wxyz)
         )
         steps: FloatArray
         if isinstance(fractions, np.ndarray):
             steps = fractions[..., np.newaxis] * relative
         else:
             steps = fractions * relative
-        product = UnitQuaternion.multiply(
+        product = UnitQuaternionAlgebra.multiply(
             self._unit_wxyz, ExponentialMap.to_wxyz(steps)
         )
-        return self._arithmetic.from_wxyz(UnitQuaternion.normalize(product))
+        return self._arithmetic.from_wxyz(UnitQuaternionAlgebra.normalize(product))
 
     def _relative_angles(self, other: RotationRepresentation) -> FloatArray:
         form = self._arithmetic.composition_form
         return self._arithmetic.relative_angles(self._form(form), other._form(form))
 
     def _as_vectors(self, vectors: npt.ArrayLike) -> FloatArray:
-        return InputValidation.vectors(
+        return InputValidator.vectors(
             vectors, len(self.value) if self._is_batch else None
         )
 

@@ -7,7 +7,7 @@ import numpy as np
 import numpy.typing as npt
 from array_type import FloatArray
 
-from ...algebra import NearestRotationSolver, SpecialOrthogonalMatrix
+from ...algebra import NearestRotationSolver, SpecialOrthogonalAlgebra
 from ..base import RotationArithmetic, SingleRotation
 from ..base.readonly_array import to_readonly_array
 from .arithmetic import MatrixArithmetic
@@ -30,7 +30,7 @@ class RotationMatrix(SingleRotation):
     ------
     ValueError
         If ``value`` does not have shape (3, 3), is not orthogonal, or does not have
-        determinant +1, within the tolerance of ``SpecialOrthogonalMatrix.validate``.
+        determinant +1, within the tolerance of ``SpecialOrthogonalAlgebra.validate``.
     """
 
     value: FloatArray
@@ -40,7 +40,7 @@ class RotationMatrix(SingleRotation):
     def __post_init__(self) -> None:
         """Validate the matrix and store a read-only float64 copy of it."""
         matrix = RotationMatrix._as_square_matrix(self.value)
-        SpecialOrthogonalMatrix.validate(matrix)
+        SpecialOrthogonalAlgebra.validate(matrix)
         object.__setattr__(self, "value", to_readonly_array(matrix))
 
     @classmethod
@@ -70,7 +70,7 @@ class RotationMatrix(SingleRotation):
             If ``value`` does not have shape (3, 3), is not orthogonal, or does not
             have determinant +1.
         """
-        SpecialOrthogonalMatrix.validate(
+        SpecialOrthogonalAlgebra.validate(
             RotationMatrix._as_square_matrix(value), atol=atol
         )
 
@@ -96,7 +96,7 @@ class RotationMatrix(SingleRotation):
             If ``value`` does not have shape (3, 3) or is not finite.
         """
         matrix = cls._as_finite_approximation(value)
-        return cls._from_layout(SpecialOrthogonalMatrix.nearest(matrix, solver))
+        return cls._from_layout(SpecialOrthogonalAlgebra.nearest(matrix, solver))
 
     @classmethod
     def from_approximate_matrix_by_svd(cls, value: npt.ArrayLike) -> Self:
@@ -137,7 +137,7 @@ class RotationMatrix(SingleRotation):
             first two columns of the matrix are linearly dependent.
         """
         matrix = cls._as_finite_approximation(value)
-        projected = SpecialOrthogonalMatrix.project_by_qr(matrix)
+        projected = SpecialOrthogonalAlgebra.project_by_qr(matrix)
         if not np.isfinite(projected).all():
             raise ValueError(
                 "Invalid approximate matrix: the first two columns must be linearly independent."
@@ -152,7 +152,7 @@ class RotationMatrix(SingleRotation):
     @property
     def is_determinant_correct(self) -> bool:
         """Return whether the determinant is +1 within an absolute tolerance of 1e-6."""
-        determinants = SpecialOrthogonalMatrix.determinants(self.value)
+        determinants = SpecialOrthogonalAlgebra.determinants(self.value)
         return bool(np.isclose(determinants, 1.0, atol=1e-6))
 
     @property

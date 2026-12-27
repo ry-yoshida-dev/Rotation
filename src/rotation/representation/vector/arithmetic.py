@@ -2,7 +2,7 @@ from typing import ClassVar, override
 
 from array_type import FloatArray
 
-from ...algebra import ExponentialMap, UnitQuaternion
+from ...algebra import ExponentialMap, UnitQuaternionAlgebra
 from ..base import ArrayForm, RotationArithmetic
 
 
@@ -44,11 +44,11 @@ class RotationVectorArithmetic(RotationArithmetic):
 
     @override
     def compose(self, left: FloatArray, right: FloatArray) -> FloatArray:
-        return ExponentialMap.from_wxyz(UnitQuaternion.multiply(left, right))
+        return ExponentialMap.from_wxyz(UnitQuaternionAlgebra.multiply(left, right))
 
     @override
     def relative_angles(self, left: FloatArray, right: FloatArray) -> FloatArray:
-        return UnitQuaternion.angles(UnitQuaternion.relative(left, right))
+        return UnitQuaternionAlgebra.angles(UnitQuaternionAlgebra.relative(left, right))
 
     @override
     def inverse(self, values: FloatArray) -> FloatArray:

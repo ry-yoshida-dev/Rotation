@@ -20,8 +20,8 @@ from rotation import (
     RotationVector,
     RotationVectors,
     ShortestArc,
-    SpecialOrthogonalMatrix,
-    UnitQuaternion,
+    SpecialOrthogonalAlgebra,
+    UnitQuaternionAlgebra,
 )
 from rotation.algebra.evaluation_path import CHUNK_ROWS
 from rotation.algebra.polynomial import (
@@ -174,16 +174,20 @@ class TestKernelPaths:
         """
         quaternions = random_quaternions(count)
         others = random_quaternions(count, 5)
-        assert_rowwise(UnitQuaternion.to_matrices, quaternions * 1.5, 8e-16)
-        assert_rowwise(UnitQuaternion.angles, quaternions, 1e-15)
-        assert_rowwise(UnitQuaternion.normalize, quaternions * 3.0, 4e-16)
+        assert_rowwise(UnitQuaternionAlgebra.to_matrices, quaternions * 1.5, 8e-16)
+        assert_rowwise(UnitQuaternionAlgebra.angles, quaternions, 1e-15)
+        assert_rowwise(UnitQuaternionAlgebra.normalize, quaternions * 3.0, 4e-16)
         assert_rowwise(
-            UnitQuaternion.from_matrices, UnitQuaternion.to_matrices(quaternions), 8e-16
+            UnitQuaternionAlgebra.from_matrices,
+            UnitQuaternionAlgebra.to_matrices(quaternions),
+            8e-16,
         )
         assert_rowwise(
-            SpecialOrthogonalMatrix.angles, UnitQuaternion.to_matrices(others), 1e-15
+            SpecialOrthogonalAlgebra.angles,
+            UnitQuaternionAlgebra.to_matrices(others),
+            1e-15,
         )
-        for kernel in (UnitQuaternion.multiply, UnitQuaternion.relative):
+        for kernel in (UnitQuaternionAlgebra.multiply, UnitQuaternionAlgebra.relative):
             stacked = kernel(quaternions, others)
             for index in (0, count - 1):
                 single = kernel(quaternions[index, ...], others[index, ...])
@@ -199,8 +203,10 @@ class TestKernelPaths:
         """
         left, right = random_quaternions(100), random_quaternions(100, 4)
         np.testing.assert_allclose(
-            UnitQuaternion.relative(left, right),
-            UnitQuaternion.multiply(UnitQuaternion.conjugate(left), right),
+            UnitQuaternionAlgebra.relative(left, right),
+            UnitQuaternionAlgebra.multiply(
+                UnitQuaternionAlgebra.conjugate(left), right
+            ),
             rtol=0.0,
             atol=4e-16,
         )
@@ -332,14 +338,14 @@ class TestEdgeInputPolicy:
 
         Output: equal values and NaN patterns, NaN for the zero quaternion.
         """
-        assert_same_policy(UnitQuaternion.normalize, EDGE_QUATERNIONS)
-        assert_same_policy(UnitQuaternion.to_matrices, EDGE_QUATERNIONS)
-        assert_same_policy(UnitQuaternion.angles, EDGE_QUATERNIONS)
+        assert_same_policy(UnitQuaternionAlgebra.normalize, EDGE_QUATERNIONS)
+        assert_same_policy(UnitQuaternionAlgebra.to_matrices, EDGE_QUATERNIONS)
+        assert_same_policy(UnitQuaternionAlgebra.angles, EDGE_QUATERNIONS)
         with np.errstate(all="ignore"):
-            matrices = UnitQuaternion.to_matrices(EDGE_QUATERNIONS)
-            zero = UnitQuaternion.normalize(np.zeros(4))
-        assert_same_policy(UnitQuaternion.from_matrices, matrices)
-        assert_same_policy(SpecialOrthogonalMatrix.angles, matrices)
+            matrices = UnitQuaternionAlgebra.to_matrices(EDGE_QUATERNIONS)
+            zero = UnitQuaternionAlgebra.normalize(np.zeros(4))
+        assert_same_policy(UnitQuaternionAlgebra.from_matrices, matrices)
+        assert_same_policy(SpecialOrthogonalAlgebra.angles, matrices)
         assert np.isnan(zero).all()
 
     def test_shortest_arc_paths_agree_at_the_edges(self) -> None:
@@ -399,7 +405,10 @@ class TestContainers:
         expected = np.linalg.eigh(scatter).eigenvectors[:, -1]
         mean = batch.mean()
         assert (
-            UnitQuaternion.angles(UnitQuaternion.relative(mean.wxyz, expected)) < 1e-12
+            UnitQuaternionAlgebra.angles(
+                UnitQuaternionAlgebra.relative(mean.wxyz, expected)
+            )
+            < 1e-12
         )
 
     def test_derived_rotations_skip_validation_but_stay_read_only(self) -> None:
@@ -445,5 +454,5 @@ class TestContainers:
         angles = batch.angles
         assert not angles.flags.writeable
         np.testing.assert_allclose(
-            angles, SpecialOrthogonalMatrix.angles(batch.value), rtol=0.0, atol=0.0
+            angles, SpecialOrthogonalAlgebra.angles(batch.value), rtol=0.0, atol=0.0
         )

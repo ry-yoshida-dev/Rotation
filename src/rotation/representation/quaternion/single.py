@@ -9,12 +9,12 @@ import numpy as np
 import numpy.typing as npt
 from array_type import FloatArray
 
-from ...algebra import NearestRotationSolver, UnitQuaternion
+from ...algebra import NearestRotationSolver, UnitQuaternionAlgebra
 from ...algebra.evaluation_path import float_list
 from ...algebra.vector_products import unit_vectors
 from ..base import (
     DEGENERACY_TOLERANCE,
-    InputValidation,
+    InputValidator,
     RotationArithmetic,
     SingleRotation,
 )
@@ -86,7 +86,7 @@ class Quaternion(SingleRotation):
     def _unit_wxyz(self) -> FloatArray:
         if self._is_unit:
             return self._wxyz
-        return as_readonly(UnitQuaternion.normalize(self._wxyz))
+        return as_readonly(UnitQuaternionAlgebra.normalize(self._wxyz))
 
     @classmethod
     def from_unnormalized_components(
@@ -109,7 +109,7 @@ class Quaternion(SingleRotation):
             length.
         """
         array = Quaternion._as_components(components)
-        InputValidation.require_directions(array, "quaternion")
+        InputValidator.require_directions(array, "quaternion")
         return cls(value=unit_vectors(array), format=format)
 
     @classmethod
@@ -277,7 +277,7 @@ class Quaternion(SingleRotation):
         When the scalar part is zero, the first non-zero component is made positive,
         so every rotation has exactly one canonical quaternion. The format is kept.
         """
-        return self._with_layout(UnitQuaternion.canonical(self._layout))
+        return self._with_layout(UnitQuaternionAlgebra.canonical(self._layout))
 
     @override
     def _value_from_layout(self, layout: FloatArray) -> FloatArray:

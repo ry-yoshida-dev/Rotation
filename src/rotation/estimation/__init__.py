@@ -8,8 +8,8 @@ from .rotation_averagers import (
     GeodesicL2RotationAverager,
 )
 from .rotation_distance import RotationDistance
-from .tangent_iteration import TangentIteration
-from .vector_alignment import VectorAlignment
+from .tangent_space_refiner import TangentSpaceRefiner
+from .vector_aligner import VectorAligner
 
 __all__ = [
     "DEFAULT_CONVERGENCE_CRITERIA",
@@ -21,6 +21,6 @@ __all__ = [
     "ResidualNorm",
     "RotationAverager",
     "RotationDistance",
-    "TangentIteration",
-    "VectorAlignment",
+    "TangentSpaceRefiner",
+    "VectorAligner",
 ]

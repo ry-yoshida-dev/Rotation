@@ -8,9 +8,9 @@ import numpy as np
 import numpy.typing as npt
 from array_type import FloatArray
 
-from ...algebra import ExponentialMap, SkewSymmetricMatrix
+from ...algebra import ExponentialMap, SkewSymmetricConverter
 from ...algebra.vector_products import unit_vectors
-from ..base import BatchRotation, InputValidation, RotationArithmetic
+from ..base import BatchRotation, InputValidator, RotationArithmetic
 from ..base.readonly_array import as_readonly, to_readonly_array
 from .arithmetic import RotationVectorArithmetic
 from .single import RotationVector
@@ -78,7 +78,7 @@ class RotationVectors(BatchRotation[RotationVector]):
             raise ValueError(
                 f"Invalid angles: must be a shape ({len(axes_array)},) array, got shape {angles_array.shape}."
             )
-        InputValidation.require_directions(axes_array, "rotation axes")
+        InputValidator.require_directions(axes_array, "rotation axes")
         return cls(value=unit_vectors(axes_array) * angles_array[:, np.newaxis])
 
     @classmethod
@@ -102,12 +102,12 @@ class RotationVectors(BatchRotation[RotationVector]):
             raise ValueError(
                 f"Invalid matrices: must be a shape (N, 3, 3) array, got shape {array.shape}."
             )
-        return cls(value=SkewSymmetricMatrix.to_vectors(array).reshape(-1, 3))
+        return cls(value=SkewSymmetricConverter.to_vectors(array).reshape(-1, 3))
 
     @property
     def skew_matrices(self) -> FloatArray:
         """Return the skew-symmetric matrix of each vector with shape (N, 3, 3), the hat map."""
-        return SkewSymmetricMatrix.from_vectors(self.value)
+        return SkewSymmetricConverter.from_vectors(self.value)
 
     @property
     def axes(self) -> FloatArray:

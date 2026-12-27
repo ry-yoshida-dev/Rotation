@@ -15,7 +15,7 @@ from rotation import (
     RotationVector,
     RotationVectors,
     ShortestArc,
-    UnitQuaternion,
+    UnitQuaternionAlgebra,
 )
 from rotation.algebra.vector_products import matrix_vector_products
 
@@ -55,7 +55,7 @@ def test_shortest_arc_reaches_the_target_near_both_ends(
     )
     for quaternions in (stacked, single):
         reached = matrix_vector_products(
-            UnitQuaternion.to_matrices(quaternions), sources
+            UnitQuaternionAlgebra.to_matrices(quaternions), sources
         )
         np.testing.assert_allclose(reached, targets, rtol=0.0, atol=1e-14)
         tilts = np.sum(quaternions[:, 1:] * sources, axis=-1)

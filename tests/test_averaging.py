@@ -16,7 +16,7 @@ from rotation import (
     RotationMatrices,
     RotationMatrix,
     RotationVectors,
-    UnitQuaternion,
+    UnitQuaternionAlgebra,
 )
 
 
@@ -30,8 +30,8 @@ def noisy_rotations(count: int, spread: float, seed: int = 0) -> Quaternions:
 def tangent_sum(
     rotations: Quaternions, mean: Quaternion, *, is_normalized: bool
 ) -> np.ndarray:
-    relative = UnitQuaternion.multiply(
-        UnitQuaternion.conjugate(mean.wxyz), rotations.wxyz
+    relative = UnitQuaternionAlgebra.multiply(
+        UnitQuaternionAlgebra.conjugate(mean.wxyz), rotations.wxyz
     )
     tangents = ExponentialMap.from_wxyz(relative)
     if is_normalized:

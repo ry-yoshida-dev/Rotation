@@ -9,12 +9,12 @@ import numpy as np
 import numpy.typing as npt
 from array_type import FloatArray
 
-from ...algebra import NearestRotationSolver, UnitQuaternion
+from ...algebra import NearestRotationSolver, UnitQuaternionAlgebra
 from ...algebra.vector_products import unit_vectors, vector_norms
 from ..base import (
     DEGENERACY_TOLERANCE,
     BatchRotation,
-    InputValidation,
+    InputValidator,
     RotationArithmetic,
     SingleRotation,
 )
@@ -77,13 +77,15 @@ class Quaternions(BatchRotation[Quaternion]):
     def _unit_wxyz(self) -> FloatArray:
         if self._is_unit:
             return self._wxyz
-        return as_readonly(UnitQuaternion.normalize(self._wxyz))
+        return as_readonly(UnitQuaternionAlgebra.normalize(self._wxyz))
 
     @cached_property
     @override
     def _rotation_matrix(self) -> FloatArray:
         # Normalized quaternions give the matrix without dividing by their norms.
-        matrices = UnitQuaternion.to_matrices(self._unit_wxyz, is_normalized=True)
+        matrices = UnitQuaternionAlgebra.to_matrices(
+            self._unit_wxyz, is_normalized=True
+        )
         return as_readonly(matrices)
 
     @classmethod
@@ -107,7 +109,7 @@ class Quaternions(BatchRotation[Quaternion]):
             finite or has zero length.
         """
         array = Quaternions._as_components(components)
-        InputValidation.require_directions(array, "quaternions")
+        InputValidator.require_directions(array, "quaternions")
         return cls(value=unit_vectors(array), format=format)
 
     @classmethod
@@ -304,7 +306,7 @@ class Quaternions(BatchRotation[Quaternion]):
         When a scalar part is zero, the first non-zero component is made positive.
         The format is kept.
         """
-        return self._with_layout(UnitQuaternion.canonical(self._layout))
+        return self._with_layout(UnitQuaternionAlgebra.canonical(self._layout))
 
     @override
     def _value_from_layout(self, layout: FloatArray) -> FloatArray:

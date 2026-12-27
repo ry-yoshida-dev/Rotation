@@ -5,7 +5,7 @@ from typing import override
 import numpy as np
 from array_type import FloatArray
 
-from ...algebra import UnitQuaternion
+from ...algebra import UnitQuaternionAlgebra
 from ...algebra.vector_products import vector_norms
 from ..convergence_criteria import ConvergenceCriteria
 from ..rotation_averager import RotationAverager
@@ -40,13 +40,15 @@ class ChordalL1RotationAverager(RotationAverager):
         # vector part of the relative unit quaternion; the constant factor cancels.
         floor = math.sin(0.5 * self.criteria.tolerance)
         for _ in range(self.criteria.max_iterations):
-            relative = UnitQuaternion.relative(estimate, quaternions)
+            relative = UnitQuaternionAlgebra.relative(estimate, quaternions)
             distances = vector_norms(relative[:, 1:])
             updated = chordal.average(
                 quaternions, weights / np.maximum(distances, floor)
             )
             step = float(
-                UnitQuaternion.angles(UnitQuaternion.relative(estimate, updated))
+                UnitQuaternionAlgebra.angles(
+                    UnitQuaternionAlgebra.relative(estimate, updated)
+                )
             )
             estimate = updated
             if step < self.criteria.tolerance:

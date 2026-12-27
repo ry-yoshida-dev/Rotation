@@ -21,7 +21,7 @@ Pytest suite for the `rotation` package.
 | [test_derivatives_and_interpolation.py](./test_derivatives_and_interpolation.py) | Tests for derivatives of rotated vectors, rotation vector Jacobians, slerp, powers, and nearest rotations to matrices. |
 | [test_evaluation_paths.py](./test_evaluation_paths.py) | Tests that the float, small-stack, and long-stack evaluation paths of the kernels agree, including on edge inputs, and for the containers' cached values. |
 | [test_construction_and_inputs.py](./test_construction_and_inputs.py) | Tests that derived rotations skip validation, and for indexing, input checks, alignment at extreme scales, and output memory layout. |
-| [test_skew_symmetric.py](./test_skew_symmetric.py) | Tests for the hat and vee maps. |
+| [test_skew_symmetric_converter.py](./test_skew_symmetric_converter.py) | Tests for the hat and vee maps. |
 | [test_rotation_matrix.py](./test_rotation_matrix.py) | Tests for `RotationMatrix`. |
 | [test_rotation_vector.py](./test_rotation_vector.py) | Tests for `RotationVector`. |
 | [test_quaternion.py](./test_quaternion.py) | Tests for `Quaternion` and `QuaternionFormat`. |

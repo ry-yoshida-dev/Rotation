@@ -4,12 +4,12 @@ from dataclasses import dataclass
 import numpy as np
 from array_type import FloatArray
 
-from ..algebra import ExponentialMap, UnitQuaternion
+from ..algebra import ExponentialMap, UnitQuaternionAlgebra
 from .convergence_criteria import ConvergenceCriteria
 
 
 @dataclass(frozen=True)
-class TangentIteration:
+class TangentSpaceRefiner:
     """
     Fixed-point refinement of a mean rotation in the tangent space at the current estimate.
 
@@ -53,8 +53,8 @@ class TangentIteration:
         """
         estimate = initial
         for _ in range(self.criteria.max_iterations):
-            relative = UnitQuaternion.multiply(
-                UnitQuaternion.conjugate(estimate), quaternions
+            relative = UnitQuaternionAlgebra.multiply(
+                UnitQuaternionAlgebra.conjugate(estimate), quaternions
             )
             tangents = ExponentialMap.from_wxyz(relative)
             factors = coefficients(tangents, weights)
@@ -62,8 +62,8 @@ class TangentIteration:
             if total <= 0.0:
                 break
             step = factors @ tangents / total
-            estimate = UnitQuaternion.normalize(
-                UnitQuaternion.multiply(estimate, ExponentialMap.to_wxyz(step))
+            estimate = UnitQuaternionAlgebra.normalize(
+                UnitQuaternionAlgebra.multiply(estimate, ExponentialMap.to_wxyz(step))
             )
             if float(ExponentialMap.angles(step)) < self.criteria.tolerance:
                 break

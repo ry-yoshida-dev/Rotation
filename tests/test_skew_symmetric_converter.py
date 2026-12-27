@@ -9,11 +9,11 @@ from rotation import (
     RotationMatrix,
     RotationVector,
     RotationVectors,
-    SkewSymmetricMatrix,
+    SkewSymmetricConverter,
 )
 
 
-class TestSkewSymmetricMatrix:
+class TestSkewSymmetricConverter:
     def test_hat_computes_cross_product(self) -> None:
         """
         Verify [ω]× @ v equals ω × v.
@@ -22,7 +22,7 @@ class TestSkewSymmetricMatrix:
         """
         omega = np.array([1.0, -2.0, 3.0])
         vector = np.array([0.5, 4.0, -1.0])
-        matrix = SkewSymmetricMatrix.from_vectors(omega)
+        matrix = SkewSymmetricConverter.from_vectors(omega)
         np.testing.assert_allclose(matrix @ vector, np.cross(omega, vector))
         np.testing.assert_allclose(matrix, -matrix.T)
 
@@ -33,9 +33,9 @@ class TestSkewSymmetricMatrix:
         Output: the original (2, 4, 3) vectors.
         """
         vectors = np.random.default_rng(0).standard_normal((2, 4, 3))
-        matrices = SkewSymmetricMatrix.from_vectors(vectors)
+        matrices = SkewSymmetricConverter.from_vectors(vectors)
         assert matrices.shape == (2, 4, 3, 3)
-        np.testing.assert_allclose(SkewSymmetricMatrix.to_vectors(matrices), vectors)
+        np.testing.assert_allclose(SkewSymmetricConverter.to_vectors(matrices), vectors)
 
     def test_vee_rejects_non_skew_matrix(self) -> None:
         """
@@ -44,7 +44,7 @@ class TestSkewSymmetricMatrix:
         Output: ValueError.
         """
         with pytest.raises(ValueError, match="skew"):
-            _ = SkewSymmetricMatrix.to_vectors(np.eye(3))
+            _ = SkewSymmetricConverter.to_vectors(np.eye(3))
 
 
 class TestRotationVectorSkewMatrix:

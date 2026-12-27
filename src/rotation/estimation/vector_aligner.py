@@ -8,15 +8,15 @@ from array_type import FloatArray
 from ..algebra import (
     NearestRotationSolver,
     ShortestArc,
-    SpecialOrthogonalMatrix,
-    UnitQuaternion,
+    SpecialOrthogonalAlgebra,
+    UnitQuaternionAlgebra,
 )
 from ..algebra.evaluation_path import row_slices
 from ..algebra.polynomial import RingElement
 from ..algebra.vector_products import dot_products, matrix_vector_products, vector_norms
 
 
-class VectorAlignment:
+class VectorAligner:
     """
     Solutions of Wahba's problem: the rotation ``R`` minimizing ``Σ w_i |t_i - R s_i|²``.
 
@@ -83,9 +83,9 @@ class VectorAlignment:
             or ``B`` itself (rank 0) counts as zero, measured against the largest
             singular value and against ``Σ w_i |s_i| |t_i|``, respectively.
         """
-        profiles = VectorAlignment.attitude_profiles(sources, targets, weights)
+        profiles = VectorAligner.attitude_profiles(sources, targets, weights)
         if profiles.ndim == 2:
-            return VectorAlignment._solve_one(
+            return VectorAligner._solve_one(
                 profiles, sources, targets, weights, solver, degeneracy_tolerance
             )
         # The rank tests are of degree 4 in B, so B is scaled to a largest entry of 1
@@ -94,14 +94,14 @@ class VectorAlignment:
         divisors = np.where(largest_entries > 0.0, largest_entries, 1.0)
         scaled = profiles / divisors[..., np.newaxis, np.newaxis]
         entries = scaled.reshape(scaled.shape[:-2] + (9,))
-        invariants = VectorAlignment._invariants(
+        invariants = VectorAligner._invariants(
             [entries[..., index] for index in range(9)]
         )
         row_squares = np.stack(invariants[:3], axis=-1)
         squared_norms = invariants[0] + invariants[1] + invariants[2]
         # The cofactors are the 2×2 minors, so their norm is about σ1 σ2 against |B|² ≈ σ1².
         is_collinear = np.sqrt(invariants[3]) <= degeneracy_tolerance * squared_norms
-        rotations = SpecialOrthogonalMatrix.nearest(profiles, solver)
+        rotations = SpecialOrthogonalAlgebra.nearest(profiles, solver)
         if not np.any(is_collinear):
             return rotations
         scales = dot_products(weights, vector_norms(sources) * vector_norms(targets))
@@ -114,7 +114,7 @@ class VectorAlignment:
             scaled, largest[..., np.newaxis, np.newaxis], axis=-2
         )[..., 0, :]
         target_directions = matrix_vector_products(scaled, source_directions)
-        arcs = UnitQuaternion.to_matrices(
+        arcs = UnitQuaternionAlgebra.to_matrices(
             ShortestArc.to_wxyz(source_directions, target_directions)
         )
         arcs = np.where(is_vanishing[..., np.newaxis, np.newaxis], np.eye(3), arcs)
@@ -134,10 +134,10 @@ class VectorAlignment:
         largest_entry = max(abs(entry) for entry in raw_entries)
         divisor = largest_entry if largest_entry > 0.0 else 1.0
         entries = [entry / divisor for entry in raw_entries]
-        invariants = VectorAlignment._invariants(entries)
+        invariants = VectorAligner._invariants(entries)
         squared_norm = invariants[0] + invariants[1] + invariants[2]
         if math.sqrt(invariants[3]) > degeneracy_tolerance * squared_norm:
-            return SpecialOrthogonalMatrix.nearest(profile, solver)
+            return SpecialOrthogonalAlgebra.nearest(profile, solver)
         scale = float(
             dot_products(weights, vector_norms(sources) * vector_norms(targets))
         )
@@ -147,7 +147,7 @@ class VectorAlignment:
         scaled = np.array(entries).reshape(3, 3)
         source_direction = scaled[largest, ...]
         target_direction = scaled @ source_direction
-        return UnitQuaternion.to_matrices(
+        return UnitQuaternionAlgebra.to_matrices(
             ShortestArc.to_wxyz(source_direction, target_direction)
         )
 
