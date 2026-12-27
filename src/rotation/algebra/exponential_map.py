@@ -4,7 +4,7 @@ import numpy as np
 from array_type import FloatArray
 
 from .._polynomial import QUADRATIC_TENSOR_ROWS
-from ..utils import SMALLEST_LENGTH, float_list, is_single
+from ..evaluation_path import SMALLEST_LENGTH, float_list, is_single
 from .rodrigues_coefficients import RodriguesCoefficients
 from .unit_quaternion import UnitQuaternion
 
@@ -18,7 +18,7 @@ class ExponentialMap:
 
     A rotation vector ``ω`` with angle ``θ = |ω|`` maps to the rotation by ``θ`` about
     ``ω / θ``. Every method takes stacks with shape (..., 3), (..., 4), or (..., 3, 3)
-    and works on all of them at once. All formulas are closed form and accurate to a
+    and works on all of them at once, in float64 whatever the input's dtype. All formulas are closed form and accurate to a
     few ulps at every angle, including 0 and π; see ``RodriguesCoefficients`` for how
     the angle-dependent coefficients avoid cancellation.
 
@@ -44,6 +44,7 @@ class ExponentialMap:
         if is_single(vectors, 1):
             x, y, z = float_list(vectors)
             return np.full(vectors.shape[:-1], math.hypot(math.hypot(x, y), z))
+        vectors = np.asarray(vectors, dtype=np.float64)
         return np.hypot(np.hypot(vectors[..., 0], vectors[..., 1]), vectors[..., 2])
 
     @staticmethod
@@ -71,7 +72,7 @@ class ExponentialMap:
         else:
             # Component-major quaternions feed the long-stack matrix products without
             # a transpose; only the public quaternions need to be row-major.
-            rows = vectors.reshape(-1, 3)
+            rows = np.asarray(vectors, dtype=np.float64).reshape(-1, 3)
             components = np.empty((4, len(rows)), dtype=np.float64)
             ExponentialMap._write_wxyz(rows, components.T)
             quaternions = components.T.reshape(vectors.shape[:-1] + (4,))
@@ -104,6 +105,7 @@ class ExponentialMap:
             ratio = math.sin(0.5 * angle) / max(angle, SMALLEST_LENGTH)
             quaternion = (math.cos(0.5 * angle), ratio * x, ratio * y, ratio * z)
             return np.array(quaternion).reshape(vectors.shape[:-1] + (4,))
+        vectors = np.asarray(vectors, dtype=np.float64)
         is_rows = vectors.ndim == 2
         rows = vectors if is_rows else vectors.reshape(-1, 3)
         quaternions = np.empty((len(rows), 4), dtype=np.float64)
@@ -153,6 +155,7 @@ class ExponentialMap:
                 scale = -scale
             vector = (scale * x, scale * y, scale * z)
             return np.array(vector).reshape(quaternions.shape[:-1] + (3,))
+        quaternions = np.asarray(quaternions, dtype=np.float64)
         vector_parts = quaternions[..., 1:]
         scalars = quaternions[..., 0]
         sines = np.hypot(
@@ -208,6 +211,7 @@ class ExponentialMap:
             if wrapped_angle > math.pi:
                 wrapped_angle -= 2.0 * math.pi
             return vectors * (wrapped_angle / angle)
+        vectors = np.asarray(vectors, dtype=np.float64)
         angles = ExponentialMap.angles(vectors)
         is_long = angles > _REDUCTION_THRESHOLD
         if not np.any(is_long):
@@ -237,6 +241,7 @@ class ExponentialMap:
         FloatArray
             Jacobians with shape (..., 3, 3).
         """
+        vectors = np.asarray(vectors, dtype=np.float64)
         angles = ExponentialMap.angles(vectors)
         return ExponentialMap._combine(
             vectors,
@@ -281,6 +286,7 @@ class ExponentialMap:
         FloatArray
             Inverse Jacobians with shape (..., 3, 3).
         """
+        vectors = np.asarray(vectors, dtype=np.float64)
         angles = ExponentialMap.angles(vectors)
         outer = RodriguesCoefficients.cotangent_ratio(angles)
         return ExponentialMap._combine(

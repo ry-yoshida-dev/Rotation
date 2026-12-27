@@ -11,7 +11,9 @@ from array_type import FloatArray
 from ..algebra import ExponentialMap, SkewSymmetricMatrix
 from ..arithmetic import RotationArithmetic
 from ..batch import BatchRotation
-from ..utils import as_readonly, to_readonly_array, vector_norms
+from ..readonly_array import as_readonly, to_readonly_array
+from ..validation import InputValidation
+from ..vector_products import unit_vectors
 from .arithmetic import RotationVectorArithmetic
 from .single import RotationVector
 
@@ -58,7 +60,7 @@ class RotationVectors(BatchRotation[RotationVector]):
         Parameters
         ----------
         axes : array_like
-            Rotation axes with shape (N, 3). They do not need to be normalized.
+            Rotation axes with shape (N, 3), of any non-zero length.
         angles : array_like
             Rotation angles in radians with shape (N,).
 
@@ -66,7 +68,7 @@ class RotationVectors(BatchRotation[RotationVector]):
         ------
         ValueError
             If ``axes`` does not have shape (N, 3), ``angles`` does not have shape
-            (N,), or an axis has zero length.
+            (N,), an axis is not finite or has zero length, or an angle is not finite.
         """
         axes_array = np.asarray(axes, dtype=np.float64)
         angles_array = np.asarray(angles, dtype=np.float64)
@@ -78,10 +80,8 @@ class RotationVectors(BatchRotation[RotationVector]):
             raise ValueError(
                 f"Invalid angles: must be a shape ({len(axes_array)},) array, got shape {angles_array.shape}."
             )
-        norms = vector_norms(axes_array)
-        if np.any(np.isclose(norms, 0.0)):
-            raise ValueError("Invalid rotation axes: must have non-zero length.")
-        return cls(value=axes_array * (angles_array / norms)[:, np.newaxis])
+        InputValidation.require_directions(axes_array, "rotation axes")
+        return cls(value=unit_vectors(axes_array) * angles_array[:, np.newaxis])
 
     @classmethod
     def from_skew_matrices(cls, matrices: npt.ArrayLike) -> Self:
@@ -121,10 +121,9 @@ class RotationVectors(BatchRotation[RotationVector]):
         ValueError
             If a vector has zero length, so that its axis is undefined.
         """
-        lengths = self.angles
-        if np.any(np.isclose(lengths, 0.0)):
+        if not np.all(np.any(self.value, axis=-1)):
             raise ValueError("The axis of the identity rotation is undefined.")
-        return self.value / lengths[:, np.newaxis]
+        return unit_vectors(self.value)
 
     @cached_property
     def left_jacobians(self) -> FloatArray:

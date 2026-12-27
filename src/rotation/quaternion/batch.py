@@ -12,14 +12,13 @@ from array_type import FloatArray
 from ..algebra import NearestRotationSolver, UnitQuaternion
 from ..arithmetic import RotationArithmetic
 from ..batch import BatchRotation
+from ..readonly_array import as_readonly, to_readonly_array
 from ..single import DEGENERACY_TOLERANCE, SingleRotation
-from ..utils import as_readonly, to_readonly_array, vector_norms
+from ..validation import InputValidation
+from ..vector_products import unit_vectors, vector_norms
 from .arithmetic import QuaternionArithmetic
 from .format import QuaternionFormat
-from .single import NORM_TOLERANCE, Quaternion
-
-_UNIT_TOLERANCE = 8.0 * float(np.finfo(np.float64).eps)
-"""Deviation of norms from 1 within which quaternions count as normalized up to rounding."""
+from .single import NORM_TOLERANCE, UNIT_TOLERANCE, Quaternion
 
 
 @dataclass(frozen=True, eq=False)
@@ -41,8 +40,8 @@ class Quaternions(BatchRotation[Quaternion]):
     Raises
     ------
     ValueError
-        If ``value`` does not have shape (N, 4) or a quaternion is not normalized
-        within an absolute tolerance of 1e-6.
+        If ``value`` does not have shape (N, 4) or if a norm deviates from 1 by
+        more than 1.1e-5.
     """
 
     value: FloatArray
@@ -62,13 +61,13 @@ class Quaternions(BatchRotation[Quaternion]):
             )
         object.__setattr__(self, "value", to_readonly_array(components))
         # The norms are at hand, so the mean need not recompute them to skip normalization.
-        object.__setattr__(self, "_is_unit", deviation <= _UNIT_TOLERANCE)
+        object.__setattr__(self, "_is_unit", deviation <= UNIT_TOLERANCE)
 
     @cached_property
     def _is_unit(self) -> bool:
         """Whether every quaternion is normalized up to rounding."""
         deviations: FloatArray = np.abs(vector_norms(self._wxyz) - 1.0)
-        return bool(np.all(deviations <= _UNIT_TOLERANCE))
+        return bool(np.all(deviations <= UNIT_TOLERANCE))
 
     @cached_property
     @override
@@ -94,21 +93,19 @@ class Quaternions(BatchRotation[Quaternion]):
         Parameters
         ----------
         components : array_like
-            Non-zero quaternions with shape (N, 4).
+            Quaternions with shape (N, 4), of any non-zero length.
         format : QuaternionFormat
             Order of ``components``, kept by the result.
 
         Raises
         ------
         ValueError
-            If ``components`` does not have shape (N, 4) or a quaternion has zero
-            length.
+            If ``components`` does not have shape (N, 4) or a quaternion is not
+            finite or has zero length.
         """
         array = Quaternions._as_components(components)
-        norms = vector_norms(array)
-        if np.any(np.isclose(norms, 0.0)):
-            raise ValueError("Invalid quaternions: must have non-zero length.")
-        return cls(value=array / norms[:, np.newaxis], format=format)
+        InputValidation.require_directions(array, "quaternions")
+        return cls(value=unit_vectors(array), format=format)
 
     @classmethod
     @override

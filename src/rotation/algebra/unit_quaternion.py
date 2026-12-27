@@ -5,7 +5,8 @@ import numpy as np
 from array_type import FloatArray
 
 from .._polynomial import BilinearMap, QuadraticMap, QuaternionPolynomials
-from ..utils import float_list, is_single, vector_norms
+from ..evaluation_path import float_list, is_single
+from ..vector_products import vector_norms
 
 _SHEPPERD_ROW_LISTS: tuple[tuple[int, ...], ...] = (
     (0, 4, 5, 6),
@@ -31,7 +32,8 @@ class UnitQuaternion:
     Closed-form arithmetic on unit quaternions ``[w, x, y, z]`` in scalar-first order.
 
     Every method takes stacks with shape (..., 4), broadcasts stacks against each
-    other like NumPy, and works on all of them at once. Methods whose result does not
+    other like NumPy, and works on all of them at once, in
+    float64 whatever the input's dtype. Methods whose result does not
     depend on the scale of a quaternion, such as conversion to a matrix or the angle,
     accept quaternions that are only approximately normalized.
     """
@@ -51,7 +53,9 @@ class UnitQuaternion:
         if is_single(left, 1) and is_single(right, 1):
             product = QuaternionPolynomials.product(float_list(left), float_list(right))
             return UnitQuaternion._pair_result(product, left, right)
-        return _PRODUCT(left, right)
+        return _PRODUCT(
+            np.asarray(left, dtype=np.float64), np.asarray(right, dtype=np.float64)
+        )
 
     @staticmethod
     def relative(left: FloatArray, right: FloatArray) -> FloatArray:
@@ -73,7 +77,9 @@ class UnitQuaternion:
                 float_list(left), float_list(right)
             )
             return UnitQuaternion._pair_result(product, left, right)
-        return _RELATIVE_PRODUCT(left, right)
+        return _RELATIVE_PRODUCT(
+            np.asarray(left, dtype=np.float64), np.asarray(right, dtype=np.float64)
+        )
 
     @staticmethod
     def conjugate(quaternions: FloatArray) -> FloatArray:
@@ -102,6 +108,7 @@ class UnitQuaternion:
         if is_single(quaternions, 1):
             unit = UnitQuaternion._normalized_floats(float_list(quaternions))
             return np.array(unit).reshape(quaternions.shape)
+        quaternions = np.asarray(quaternions, dtype=np.float64)
         return quaternions / vector_norms(quaternions, keepdims=True)
 
     @staticmethod
@@ -155,6 +162,7 @@ class UnitQuaternion:
             return np.array([entry / squared_norm for entry in entries[:9]]).reshape(
                 shape
             )
+        quaternions = np.asarray(quaternions, dtype=np.float64)
         if is_normalized:
             matrices = _UNIT_MATRIX(quaternions)
         else:
@@ -191,6 +199,7 @@ class UnitQuaternion:
             row = [scalar_products[index] for index in _SHEPPERD_ROW_LISTS[chosen]]
             unit = UnitQuaternion._normalized_floats(row)
             return np.array(unit).reshape(matrices.shape[:-2] + (4,))
+        matrices = np.asarray(matrices, dtype=np.float64)
         entries = matrices.reshape(matrices.shape[:-2] + (9,))
         products = np.stack(
             QuaternionPolynomials.matrix_products(
@@ -224,6 +233,7 @@ class UnitQuaternion:
             w, x, y, z = float_list(quaternions)
             angle = 2.0 * math.atan2(math.hypot(math.hypot(x, y), z), abs(w))
             return np.full(quaternions.shape[:-1], angle)
+        quaternions = np.asarray(quaternions, dtype=np.float64)
         sines = np.hypot(
             np.hypot(quaternions[..., 1], quaternions[..., 2]), quaternions[..., 3]
         )
@@ -247,7 +257,7 @@ class UnitQuaternion:
         FloatArray
             Unit quaternions with shape (..., 4), of either sign.
         """
-        _, eigenvectors = np.linalg.eigh(matrices)
+        _, eigenvectors = np.linalg.eigh(np.asarray(matrices, dtype=np.float64))
         return np.asarray(eigenvectors[..., :, -1], dtype=np.float64)
 
     @staticmethod
@@ -270,6 +280,7 @@ class UnitQuaternion:
         FloatArray
             Unit quaternions with shape (..., 4), of either sign.
         """
+        matrices = np.asarray(matrices, dtype=np.float64)
         b00, b01, b02 = matrices[..., 0, 0], matrices[..., 0, 1], matrices[..., 0, 2]
         b10, b11, b12 = matrices[..., 1, 0], matrices[..., 1, 1], matrices[..., 1, 2]
         b20, b21, b22 = matrices[..., 2, 0], matrices[..., 2, 1], matrices[..., 2, 2]

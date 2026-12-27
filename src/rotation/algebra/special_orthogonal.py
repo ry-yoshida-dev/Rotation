@@ -3,7 +3,8 @@ import math
 import numpy as np
 from array_type import FloatArray
 
-from ..utils import cross_products, dot_products, float_list, is_single, vector_norms
+from ..evaluation_path import float_list, is_single
+from ..vector_products import cross_products, dot_products, vector_norms
 from .nearest_rotation_solver import NearestRotationSolver
 from .unit_quaternion import UnitQuaternion
 
@@ -16,7 +17,8 @@ class SpecialOrthogonalMatrix:
     Checks, angles, and projections of 3×3 matrices onto SO(3).
 
     Every method takes one matrix with shape (3, 3) or a stack with shape (..., 3, 3)
-    and works on all of them at once, in closed form where one exists.
+    and works on all of them at once, in float64 whatever the input's dtype and in
+    closed form where one exists.
     """
 
     @staticmethod
@@ -40,6 +42,7 @@ class SpecialOrthogonalMatrix:
         ValueError
             If a matrix is not orthogonal or does not have determinant +1.
         """
+        matrices = np.asarray(matrices, dtype=np.float64)
         identity = np.eye(3)
         gram = np.swapaxes(matrices, -1, -2) @ matrices
         errors: FloatArray = np.abs(gram - identity)
@@ -70,7 +73,7 @@ class SpecialOrthogonalMatrix:
         FloatArray
             Determinants with shape (...).
         """
-        m = matrices
+        m = np.asarray(matrices, dtype=np.float64)
         return np.asarray(
             m[..., 0, 0] * (m[..., 1, 1] * m[..., 2, 2] - m[..., 1, 2] * m[..., 2, 1])
             - m[..., 0, 1] * (m[..., 1, 0] * m[..., 2, 2] - m[..., 1, 2] * m[..., 2, 0])
@@ -104,7 +107,7 @@ class SpecialOrthogonalMatrix:
             sine = 0.5 * math.sqrt(ax * ax + ay * ay + az * az)
             angle = math.atan2(sine, 0.5 * (m00 + m11 + m22 - 1.0))
             return np.full(matrices.shape[:-2], angle)
-        m = matrices
+        m = np.asarray(matrices, dtype=np.float64)
         x = m[..., 2, 1] - m[..., 1, 2]
         y = m[..., 0, 2] - m[..., 2, 0]
         z = m[..., 1, 0] - m[..., 0, 1]
@@ -143,7 +146,7 @@ class SpecialOrthogonalMatrix:
         matrices : FloatArray
             Approximate rotation matrices with shape (..., 3, 3).
         """
-        decomposition = np.linalg.svd(matrices)
+        decomposition = np.linalg.svd(np.asarray(matrices, dtype=np.float64))
         left: FloatArray = decomposition.U
         right: FloatArray = decomposition.Vh
         # Flip the last singular direction where needed to turn a reflection into a rotation.
@@ -183,6 +186,7 @@ class SpecialOrthogonalMatrix:
         matrices : FloatArray
             Approximate rotation matrices with shape (..., 3, 3).
         """
+        matrices = np.asarray(matrices, dtype=np.float64)
         first = matrices[..., :, 0]
         second = matrices[..., :, 1]
         with np.errstate(divide="ignore", invalid="ignore"):

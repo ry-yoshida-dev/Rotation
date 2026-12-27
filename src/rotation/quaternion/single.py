@@ -11,13 +11,19 @@ from array_type import FloatArray
 
 from ..algebra import NearestRotationSolver, UnitQuaternion
 from ..arithmetic import RotationArithmetic
+from ..evaluation_path import float_list
+from ..readonly_array import as_readonly, to_readonly_array
 from ..single import DEGENERACY_TOLERANCE, SingleRotation
-from ..utils import as_readonly, to_readonly_array
+from ..validation import InputValidation
+from ..vector_products import unit_vectors
 from .arithmetic import QuaternionArithmetic
 from .format import QuaternionFormat
 
 NORM_TOLERANCE = 1e-6 + 1e-5
 """Largest accepted deviation of a quaternion's norm from 1: 1e-6 plus the relative 1e-5 of ``numpy.isclose``."""
+
+UNIT_TOLERANCE = 8.0 * float(np.finfo(np.float64).eps)
+"""Deviation of a quaternion's norm from 1 within which it counts as normalized up to rounding."""
 
 
 @dataclass(frozen=True, eq=False)
@@ -43,8 +49,8 @@ class Quaternion(SingleRotation):
     Raises
     ------
     ValueError
-        If ``value`` does not have shape (4,) or is not normalized within an absolute
-        tolerance of 1e-6.
+        If ``value`` does not have shape (4,) or its norm deviates from 1 by more than
+        1.1e-5.
     """
 
     value: FloatArray
@@ -62,6 +68,22 @@ class Quaternion(SingleRotation):
                 f"Invalid quaternion: must be normalized, got norm {norm}."
             )
         object.__setattr__(self, "value", to_readonly_array(components))
+        # The norm is at hand, so conversions need not recompute it to skip normalization.
+        object.__setattr__(self, "_is_unit", abs(norm - 1.0) <= UNIT_TOLERANCE)
+
+    @cached_property
+    def _is_unit(self) -> bool:
+        """Whether the quaternion is normalized up to rounding."""
+        w, x, y, z = float_list(self._wxyz)
+        norm = math.sqrt(w * w + x * x + y * y + z * z)
+        return abs(norm - 1.0) <= UNIT_TOLERANCE
+
+    @cached_property
+    @override
+    def _unit_wxyz(self) -> FloatArray:
+        if self._is_unit:
+            return self._wxyz
+        return as_readonly(UnitQuaternion.normalize(self._wxyz))
 
     @classmethod
     def from_unnormalized_components(
@@ -73,20 +95,19 @@ class Quaternion(SingleRotation):
         Parameters
         ----------
         components : array_like
-            Non-zero quaternion with shape (4,).
+            Quaternion with shape (4,), of any non-zero length.
         format : QuaternionFormat
             Order of ``components``, kept by the result.
 
         Raises
         ------
         ValueError
-            If ``components`` does not have shape (4,) or has zero length.
+            If ``components`` does not have shape (4,), is not finite, or has zero
+            length.
         """
         array = Quaternion._as_components(components)
-        norm = float(np.linalg.norm(array))
-        if np.isclose(norm, 0.0):
-            raise ValueError("Invalid quaternion: must have non-zero length.")
-        return cls(value=array / norm, format=format)
+        InputValidation.require_directions(array, "quaternion")
+        return cls(value=unit_vectors(array), format=format)
 
     @classmethod
     @override

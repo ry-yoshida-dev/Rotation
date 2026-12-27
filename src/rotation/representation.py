@@ -14,8 +14,9 @@ from .algebra import ExponentialMap, SkewSymmetricMatrix, UnitQuaternion
 from .arithmetic import RotationArithmetic
 from .array_form import ArrayForm
 from .perturbation import Perturbation
-from .utils import as_readonly, matrix_vector_products, vector_norms
+from .readonly_array import as_readonly
 from .validation import InputValidation
+from .vector_products import matrix_vector_products, vector_norms
 
 _FIELD_NAMES: dict[type, frozenset[str]] = {}
 """Names of the dataclass fields of each concrete class, filled on first use."""
@@ -43,6 +44,16 @@ class RotationRepresentation(ABC):
 
     __dataclass_fields__: ClassVar[dict[str, Field[object]]]
     """Fields of the concrete dataclass."""
+
+    def __setstate__(self, state: Mapping[str, object]) -> None:
+        """Restore a copied or unpickled rotation, whose arrays NumPy may have made writable, as read-only."""
+        field_names = self._field_names()
+        for name, attribute in state.items():
+            if isinstance(attribute, np.ndarray) and (
+                name == "value" or name not in field_names
+            ):
+                attribute.setflags(write=False)
+            object.__setattr__(self, name, attribute)
 
     @classmethod
     def _from_layout(cls, layout: FloatArray) -> Self:

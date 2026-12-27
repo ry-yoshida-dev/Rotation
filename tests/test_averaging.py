@@ -184,7 +184,13 @@ class TestMeanMethods:
 class TestConvergenceCriteria:
     @pytest.mark.parametrize(
         ("max_iterations", "tolerance", "match"),
-        [(0, 1e-12, "max_iterations"), (10, 0.0, "tolerance")],
+        [
+            (0, 1e-12, "max_iterations"),
+            (10, 0.0, "tolerance"),
+            (10, 4.0, "tolerance"),
+            (10, np.inf, "tolerance"),
+            (10, np.nan, "tolerance"),
+        ],
     )
     def test_rejects_invalid_limits(
         self, max_iterations: int, tolerance: float, match: str
@@ -196,3 +202,13 @@ class TestConvergenceCriteria:
         """
         with pytest.raises(ValueError, match=match):
             _ = ConvergenceCriteria(max_iterations=max_iterations, tolerance=tolerance)
+
+    def test_rejects_non_integer_max_iterations(self) -> None:
+        """
+        Verify limits of the wrong type, as a config file could give.
+
+        Output: TypeError.
+        """
+        for max_iterations in (2.5, True):
+            with pytest.raises(TypeError, match="max_iterations"):
+                _ = ConvergenceCriteria(max_iterations=max_iterations)  # type: ignore[arg-type]  # pyright: ignore[reportArgumentType]

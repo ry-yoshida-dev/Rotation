@@ -22,4 +22,6 @@ Immutable rotations in SO(3) as matrices, rotation vectors, and quaternions, sin
 | [_polynomial](./_polynomial/README.md) | Private polynomial formulas shared by floats and arrays, and their evaluation on stacks. |
 | [estimation](./estimation/README.md) | Rotation means and vector alignment. |
 | [types.py](./types.py) | `FloatArray` and `BoolArray`, re-exported from `array_type`. |
-| [utils.py](./utils.py) | Read-only arrays, typed vector products, and the single-element and chunking helpers shared by every module. |
+| [vector_products.py](./vector_products.py) | Typed products, norms, and directions of vectors along the last axis. |
+| [readonly_array.py](./readonly_array.py) | Read-only copies and views, which the rotation classes store. |
+| [evaluation_path.py](./evaluation_path.py) | Choice between Python floats, one stack, and chunks when a kernel evaluates its input. |
