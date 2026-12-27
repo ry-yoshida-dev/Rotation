@@ -45,6 +45,16 @@ class RotationRepresentation(ABC):
     __dataclass_fields__: ClassVar[dict[str, Field[object]]]
     """Fields of the concrete dataclass."""
 
+    def __setstate__(self, state: Mapping[str, object]) -> None:
+        """Restore a copied or unpickled rotation, whose arrays NumPy may have made writable, as read-only."""
+        field_names = self._field_names()
+        for name, attribute in state.items():
+            if isinstance(attribute, np.ndarray) and (
+                name == "value" or name not in field_names
+            ):
+                attribute.setflags(write=False)
+            object.__setattr__(self, name, attribute)
+
     @classmethod
     def _from_layout(cls, layout: FloatArray) -> Self:
         """Create an instance from an array in the canonical layout that is valid by construction."""
