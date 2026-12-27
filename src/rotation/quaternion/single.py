@@ -13,6 +13,8 @@ from ..algebra import NearestRotationSolver, UnitQuaternion
 from ..arithmetic import RotationArithmetic
 from ..readonly_array import as_readonly, to_readonly_array
 from ..single import DEGENERACY_TOLERANCE, SingleRotation
+from ..validation import InputValidation
+from ..vector_products import unit_vectors
 from .arithmetic import QuaternionArithmetic
 from .format import QuaternionFormat
 
@@ -43,8 +45,8 @@ class Quaternion(SingleRotation):
     Raises
     ------
     ValueError
-        If ``value`` does not have shape (4,) or is not normalized within an absolute
-        tolerance of 1e-6.
+        If ``value`` does not have shape (4,) or its norm deviates from 1 by more than
+        1.1e-5.
     """
 
     value: FloatArray
@@ -73,20 +75,19 @@ class Quaternion(SingleRotation):
         Parameters
         ----------
         components : array_like
-            Non-zero quaternion with shape (4,).
+            Quaternion with shape (4,), of any non-zero length.
         format : QuaternionFormat
             Order of ``components``, kept by the result.
 
         Raises
         ------
         ValueError
-            If ``components`` does not have shape (4,) or has zero length.
+            If ``components`` does not have shape (4,), is not finite, or has zero
+            length.
         """
         array = Quaternion._as_components(components)
-        norm = float(np.linalg.norm(array))
-        if np.isclose(norm, 0.0):
-            raise ValueError("Invalid quaternion: must have non-zero length.")
-        return cls(value=array / norm, format=format)
+        InputValidation.require_directions(array, "quaternion")
+        return cls(value=unit_vectors(array), format=format)
 
     @classmethod
     @override

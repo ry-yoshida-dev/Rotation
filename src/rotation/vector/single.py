@@ -13,6 +13,8 @@ from ..arithmetic import RotationArithmetic
 from ..matrix import RotationMatrix
 from ..readonly_array import as_readonly, to_readonly_array
 from ..single import SingleRotation
+from ..validation import InputValidation
+from ..vector_products import unit_vectors
 from .arithmetic import RotationVectorArithmetic
 
 
@@ -87,24 +89,23 @@ class RotationVector(SingleRotation):
         Parameters
         ----------
         axis : array_like
-            Rotation axis with shape (3,). It does not need to be normalized.
+            Rotation axis with shape (3,), of any non-zero length.
         angle : float
             Rotation angle in radians.
 
         Raises
         ------
         ValueError
-            If ``axis`` does not have shape (3,) or has zero length.
+            If ``axis`` does not have shape (3,), is not finite, or has zero length,
+            or if ``angle`` is not finite.
         """
         axis_array = np.asarray(axis, dtype=np.float64)
         if axis_array.shape != (3,):
             raise ValueError(
                 f"Invalid rotation axis: must be a shape (3,) array, got shape {axis_array.shape}."
             )
-        norm = float(np.linalg.norm(axis_array))
-        if np.isclose(norm, 0.0):
-            raise ValueError("Invalid rotation axis: must have non-zero length.")
-        return cls(value=axis_array * (angle / norm))
+        InputValidation.require_directions(axis_array, "rotation axis")
+        return cls(value=unit_vectors(axis_array) * angle)
 
     @classmethod
     def from_skew_matrix(cls, matrix: npt.ArrayLike) -> Self:
@@ -147,10 +148,9 @@ class RotationVector(SingleRotation):
         ValueError
             If the vector has zero length, so that the axis is undefined.
         """
-        length = self.angle
-        if np.isclose(length, 0.0):
+        if not np.any(self.value):
             raise ValueError("The axis of the identity rotation is undefined.")
-        return self.value / length
+        return unit_vectors(self.value)
 
     @cached_property
     def left_jacobian(self) -> FloatArray:

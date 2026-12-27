@@ -119,17 +119,34 @@ class InputValidation:
                 raise ValueError(
                     f"Invalid {name} directions: must be a shape {expected} array, got shape {array.shape}."
                 )
-            if not np.isfinite(array).all():
-                raise ValueError(f"Invalid {name} directions: must be finite.")
-            if np.any(np.max(np.abs(array), axis=-1) <= 0.0):
-                raise ValueError(
-                    f"Invalid {name} directions: must have non-zero length."
-                )
+            InputValidation.require_directions(array, f"{name} directions")
         if target_array.shape != source_array.shape:
             raise ValueError(
                 f"Invalid target directions: must have the shape of the sources {source_array.shape}, got shape {target_array.shape}."
             )
         return source_array, target_array
+
+    @staticmethod
+    def require_directions(vectors: FloatArray, name: str) -> None:
+        """
+        Check that every vector along the last axis is finite and has non-zero length, however small.
+
+        Parameters
+        ----------
+        vectors : FloatArray
+            Vectors to normalize.
+        name : str
+            Name of the argument, for the error message.
+
+        Raises
+        ------
+        ValueError
+            If a vector is not finite or is zero.
+        """
+        if not np.isfinite(vectors).all():
+            raise ValueError(f"Invalid {name}: must be finite.")
+        if not np.all(np.any(vectors, axis=-1)):
+            raise ValueError(f"Invalid {name}: must have non-zero length.")
 
     @staticmethod
     def weights(weights: npt.ArrayLike | None, shape: tuple[int, ...]) -> FloatArray:

@@ -14,7 +14,8 @@ from ..arithmetic import RotationArithmetic
 from ..batch import BatchRotation
 from ..readonly_array import as_readonly, to_readonly_array
 from ..single import DEGENERACY_TOLERANCE, SingleRotation
-from ..vector_products import vector_norms
+from ..validation import InputValidation
+from ..vector_products import unit_vectors, vector_norms
 from .arithmetic import QuaternionArithmetic
 from .format import QuaternionFormat
 from .single import NORM_TOLERANCE, Quaternion
@@ -42,8 +43,8 @@ class Quaternions(BatchRotation[Quaternion]):
     Raises
     ------
     ValueError
-        If ``value`` does not have shape (N, 4) or a quaternion is not normalized
-        within an absolute tolerance of 1e-6.
+        If ``value`` does not have shape (N, 4) or if a norm deviates from 1 by
+        more than 1.1e-5.
     """
 
     value: FloatArray
@@ -95,21 +96,19 @@ class Quaternions(BatchRotation[Quaternion]):
         Parameters
         ----------
         components : array_like
-            Non-zero quaternions with shape (N, 4).
+            Quaternions with shape (N, 4), of any non-zero length.
         format : QuaternionFormat
             Order of ``components``, kept by the result.
 
         Raises
         ------
         ValueError
-            If ``components`` does not have shape (N, 4) or a quaternion has zero
-            length.
+            If ``components`` does not have shape (N, 4) or a quaternion is not
+            finite or has zero length.
         """
         array = Quaternions._as_components(components)
-        norms = vector_norms(array)
-        if np.any(np.isclose(norms, 0.0)):
-            raise ValueError("Invalid quaternions: must have non-zero length.")
-        return cls(value=array / norms[:, np.newaxis], format=format)
+        InputValidation.require_directions(array, "quaternions")
+        return cls(value=unit_vectors(array), format=format)
 
     @classmethod
     @override

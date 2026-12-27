@@ -31,3 +31,16 @@ def vector_norms(vectors: FloatArray, *, keepdims: bool = False) -> FloatArray:
     """Return the Euclidean norm of each vector along the last axis of ``vectors``."""
     norms = np.sqrt(dot_products(vectors, vectors))
     return norms[..., np.newaxis] if keepdims else norms
+
+
+def unit_vectors(vectors: FloatArray) -> FloatArray:
+    """
+    Return each vector along the last axis of ``vectors`` divided by its length, and zero vectors unchanged.
+
+    Dividing by the largest component first keeps the squares clear of underflow and
+    overflow, so every finite vector of non-zero length has a direction.
+    """
+    largest = np.max(np.abs(vectors), axis=-1, keepdims=True)
+    is_zero = largest <= 0.0
+    scaled = vectors / np.where(is_zero, 1.0, largest)
+    return scaled / np.where(is_zero, 1.0, vector_norms(scaled, keepdims=True))
