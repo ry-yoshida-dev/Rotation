@@ -14,5 +14,5 @@ The operations shared by rotation matrices, rotation vectors, and quaternions. E
 | [arithmetic.py](./arithmetic.py) | `RotationArithmetic`, the closed-form arithmetic of one representation's arrays, shared by its single and batch classes. |
 | [array_form.py](./array_form.py) | `ArrayForm`, the array forms a rotation can take. |
 | [perturbation.py](./perturbation.py) | `Perturbation`, how a small vector perturbs a rotation for derivatives. |
-| [validation.py](./validation.py) | `InputValidation`, checks of caller-supplied arrays and scalars. |
+| [input_validator.py](./input_validator.py) | `InputValidator`, checks of caller-supplied arrays and scalars. |
 | [readonly_array.py](./readonly_array.py) | Read-only copies and views, which the rotation classes store. |

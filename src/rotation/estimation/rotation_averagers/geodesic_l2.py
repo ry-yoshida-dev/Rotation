@@ -5,7 +5,7 @@ from array_type import FloatArray
 
 from ..convergence_criteria import ConvergenceCriteria
 from ..rotation_averager import RotationAverager
-from ..tangent_iteration import TangentIteration
+from ..tangent_space_refiner import TangentSpaceRefiner
 from .chordal_l2 import ChordalL2RotationAverager
 
 
@@ -29,7 +29,7 @@ class GeodesicL2RotationAverager(RotationAverager):
     @override
     def average(self, quaternions: FloatArray, weights: FloatArray) -> FloatArray:
         initial = ChordalL2RotationAverager().average(quaternions, weights)
-        return TangentIteration(self.criteria).refine(
+        return TangentSpaceRefiner(self.criteria).refine(
             quaternions, weights, initial, self._coefficients
         )
 

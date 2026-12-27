@@ -14,8 +14,8 @@ from scipy.spatial.transform import Rotation
 from rotation import (
     ExponentialMap,
     RodriguesCoefficients,
-    SpecialOrthogonalMatrix,
-    UnitQuaternion,
+    SpecialOrthogonalAlgebra,
+    UnitQuaternionAlgebra,
 )
 
 ANGLES = np.array(
@@ -227,7 +227,7 @@ class TestJacobians:
         )
 
 
-class TestUnitQuaternion:
+class TestUnitQuaternionAlgebra:
     def test_hamilton_product_composes_matrices(self) -> None:
         """
         Verify R(p ⊗ q) = R(p) R(q) and associativity.
@@ -235,16 +235,18 @@ class TestUnitQuaternion:
         Output: equal to 1e-15.
         """
         generator = np.random.default_rng(1)
-        quaternions = UnitQuaternion.normalize(generator.standard_normal((3, 50, 4)))
+        quaternions = UnitQuaternionAlgebra.normalize(
+            generator.standard_normal((3, 50, 4))
+        )
         p, q, r = (quaternions[index, ...] for index in range(3))
         np.testing.assert_allclose(
-            UnitQuaternion.to_matrices(UnitQuaternion.multiply(p, q)),
-            UnitQuaternion.to_matrices(p) @ UnitQuaternion.to_matrices(q),
+            UnitQuaternionAlgebra.to_matrices(UnitQuaternionAlgebra.multiply(p, q)),
+            UnitQuaternionAlgebra.to_matrices(p) @ UnitQuaternionAlgebra.to_matrices(q),
             atol=1e-15,
         )
         np.testing.assert_allclose(
-            UnitQuaternion.multiply(UnitQuaternion.multiply(p, q), r),
-            UnitQuaternion.multiply(p, UnitQuaternion.multiply(q, r)),
+            UnitQuaternionAlgebra.multiply(UnitQuaternionAlgebra.multiply(p, q), r),
+            UnitQuaternionAlgebra.multiply(p, UnitQuaternionAlgebra.multiply(q, r)),
             atol=1e-15,
         )
 
@@ -257,10 +259,13 @@ class TestUnitQuaternion:
         """
         generator = np.random.default_rng(2)
         quaternions = np.concatenate(
-            [np.eye(4), UnitQuaternion.normalize(generator.standard_normal((100, 4)))]
+            [
+                np.eye(4),
+                UnitQuaternionAlgebra.normalize(generator.standard_normal((100, 4))),
+            ]
         )
-        recovered = UnitQuaternion.from_matrices(
-            UnitQuaternion.to_matrices(quaternions)
+        recovered = UnitQuaternionAlgebra.from_matrices(
+            UnitQuaternionAlgebra.to_matrices(quaternions)
         )
         signs = np.sign(np.sum(recovered * quaternions, axis=1))
         np.testing.assert_allclose(
@@ -276,7 +281,7 @@ class TestUnitQuaternion:
         Output: [0, 0, 1, 0] from [0, 0, -1, 0], and [0.6, 0.8, 0, 0] from its negative.
         """
         np.testing.assert_array_equal(
-            UnitQuaternion.canonical(
+            UnitQuaternionAlgebra.canonical(
                 np.array([[0.0, 0.0, -1.0, 0.0], [-0.6, -0.8, 0.0, 0.0]])
             ),
             [[0.0, 0.0, 1.0, 0.0], [0.6, 0.8, 0.0, 0.0]],
@@ -290,7 +295,9 @@ class TestUnitQuaternion:
         """
         matrices = np.random.default_rng(4).standard_normal((20, 3, 3))
         np.testing.assert_allclose(
-            UnitQuaternion.to_matrices(UnitQuaternion.trace_maximizers(matrices)),
-            SpecialOrthogonalMatrix.project_by_svd(matrices),
+            UnitQuaternionAlgebra.to_matrices(
+                UnitQuaternionAlgebra.trace_maximizers(matrices)
+            ),
+            SpecialOrthogonalAlgebra.project_by_svd(matrices),
             atol=1e-12,
         )

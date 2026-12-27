@@ -8,9 +8,9 @@ import numpy.typing as npt
 from array_type import FloatArray
 
 from ...algebra import NearestRotationSolver, ShortestArc
-from ...estimation import VectorAlignment
+from ...estimation import VectorAligner
+from .input_validator import InputValidator
 from .representation import RotationRepresentation
-from .validation import InputValidation
 
 DEGENERACY_TOLERANCE = 1e-10
 """Default relative size below which vector alignment treats a configuration as collinear."""
@@ -198,7 +198,7 @@ class SingleRotation(RotationRepresentation, ABC):
             raise TypeError(
                 "Invalid other: must be a single rotation; interpolate from a batch with BatchRotation.slerp."
             )
-        value = InputValidation.finite_scalar(fraction, "fraction")
+        value = InputValidator.finite_scalar(fraction, "fraction")
         return self._with_layout(self._interpolated_layout(other, value))
 
     def __matmul__(self, other: SingleRotation) -> Self:
@@ -229,20 +229,18 @@ class SingleRotation(RotationRepresentation, ABC):
         solver: NearestRotationSolver,
         degeneracy_tolerance: float,
     ) -> FloatArray:
-        source_array, target_array = InputValidation.correspondences(
-            sources, targets, 2
-        )
-        weight_array = InputValidation.weights(weights, (len(source_array),))
-        tolerance = InputValidation.tolerance(
+        source_array, target_array = InputValidator.correspondences(sources, targets, 2)
+        weight_array = InputValidator.weights(weights, (len(source_array),))
+        tolerance = InputValidator.tolerance(
             degeneracy_tolerance, "degeneracy_tolerance"
         )
-        matrix = VectorAlignment.solve(
+        matrix = VectorAligner.solve(
             source_array, target_array, weight_array, solver, tolerance
         )
         return cls._arithmetic.from_rotation_matrices(matrix)
 
     @classmethod
     def _arc_layout(cls, source: npt.ArrayLike, target: npt.ArrayLike) -> FloatArray:
-        source_array, target_array = InputValidation.directions(source, target, 1)
+        source_array, target_array = InputValidator.directions(source, target, 1)
         quaternion = ShortestArc.to_wxyz(source_array, target_array)
         return cls._arithmetic.from_wxyz(quaternion)

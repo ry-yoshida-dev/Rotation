@@ -5,7 +5,7 @@ import numpy.typing as npt
 from array_type import FloatArray
 
 
-class InputValidation:
+class InputValidator:
     """
     Checks of the arrays and numbers that callers pass to rotation operations.
 
@@ -119,7 +119,7 @@ class InputValidation:
                 raise ValueError(
                     f"Invalid {name} directions: must be a shape {expected} array, got shape {array.shape}."
                 )
-            InputValidation.require_directions(array, f"{name} directions")
+            InputValidator.require_directions(array, f"{name} directions")
         if target_array.shape != source_array.shape:
             raise ValueError(
                 f"Invalid target directions: must have the shape of the sources {source_array.shape}, got shape {target_array.shape}."

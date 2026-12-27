@@ -27,7 +27,7 @@ _UNIT_MATRIX = QuadraticMap(
 )
 
 
-class UnitQuaternion:
+class UnitQuaternionAlgebra:
     """
     Closed-form arithmetic on unit quaternions ``[w, x, y, z]`` in scalar-first order.
 
@@ -52,7 +52,7 @@ class UnitQuaternion:
         """
         if is_single(left, 1) and is_single(right, 1):
             product = QuaternionPolynomials.product(float_list(left), float_list(right))
-            return UnitQuaternion._pair_result(product, left, right)
+            return UnitQuaternionAlgebra._pair_result(product, left, right)
         return _PRODUCT(
             np.asarray(left, dtype=np.float64), np.asarray(right, dtype=np.float64)
         )
@@ -76,7 +76,7 @@ class UnitQuaternion:
             product = QuaternionPolynomials.relative_product(
                 float_list(left), float_list(right)
             )
-            return UnitQuaternion._pair_result(product, left, right)
+            return UnitQuaternionAlgebra._pair_result(product, left, right)
         return _RELATIVE_PRODUCT(
             np.asarray(left, dtype=np.float64), np.asarray(right, dtype=np.float64)
         )
@@ -106,7 +106,7 @@ class UnitQuaternion:
             Non-zero quaternions with shape (..., 4).
         """
         if is_single(quaternions, 1):
-            unit = UnitQuaternion._normalized_floats(float_list(quaternions))
+            unit = UnitQuaternionAlgebra._normalized_floats(float_list(quaternions))
             return np.array(unit).reshape(quaternions.shape)
         quaternions = np.asarray(quaternions, dtype=np.float64)
         return quaternions / vector_norms(quaternions, keepdims=True)
@@ -197,7 +197,7 @@ class UnitQuaternion:
             )
             chosen = max(range(4), key=scalar_products.__getitem__)
             row = [scalar_products[index] for index in _SHEPPERD_ROW_LISTS[chosen]]
-            unit = UnitQuaternion._normalized_floats(row)
+            unit = UnitQuaternionAlgebra._normalized_floats(row)
             return np.array(unit).reshape(matrices.shape[:-2] + (4,))
         matrices = np.asarray(matrices, dtype=np.float64)
         entries = matrices.reshape(matrices.shape[:-2] + (9,))
@@ -209,7 +209,7 @@ class UnitQuaternion:
         )
         largest = np.argmax(products[..., :4], axis=-1)
         rows = np.take_along_axis(products, _SHEPPERD_ROWS[largest], axis=-1)
-        return UnitQuaternion.normalize(rows)
+        return UnitQuaternionAlgebra.normalize(rows)
 
     @staticmethod
     def angles(quaternions: FloatArray) -> FloatArray:
@@ -295,7 +295,7 @@ class UnitQuaternion:
         davenport[..., 1, 2] = davenport[..., 2, 1] = b01 + b10
         davenport[..., 1, 3] = davenport[..., 3, 1] = b02 + b20
         davenport[..., 2, 3] = davenport[..., 3, 2] = b12 + b21
-        return UnitQuaternion.dominant_eigenvectors(davenport)
+        return UnitQuaternionAlgebra.dominant_eigenvectors(davenport)
 
     @staticmethod
     def _pair_result(

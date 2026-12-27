@@ -14,11 +14,11 @@ from ...estimation import (
     ConvergenceCriteria,
     ResidualNorm,
     RotationDistance,
-    VectorAlignment,
+    VectorAligner,
 )
+from .input_validator import InputValidator
 from .representation import RotationRepresentation
 from .single import DEGENERACY_TOLERANCE, SingleRotation
-from .validation import InputValidation
 
 _SingleRotationT = TypeVar("_SingleRotationT", bound=SingleRotation, covariant=True)
 
@@ -199,7 +199,7 @@ class BatchRotation(RotationRepresentation, ABC, Generic[_SingleRotationT]):
         """
         if len(self) == 0:
             raise ValueError("The mean of an empty batch is undefined.")
-        weight_array = InputValidation.weights(weights, (len(self),))
+        weight_array = InputValidator.weights(weights, (len(self),))
         averager = distance.create_averager(norm, criteria)
         mean = averager.average(self._unit_wxyz, weight_array)
         layout = self._arithmetic.from_wxyz(mean)
@@ -293,7 +293,7 @@ class BatchRotation(RotationRepresentation, ABC, Generic[_SingleRotationT]):
             neither a scalar nor a shape (N,) array, or is not finite.
         """
         self._check_pairable(other)
-        fraction_array = InputValidation.finite(fractions, "fractions")
+        fraction_array = InputValidator.finite(fractions, "fractions")
         if fraction_array.shape not in ((), (len(self),)):
             raise ValueError(
                 f"Invalid fractions: must be a scalar or a shape ({len(self)},) array, got shape {fraction_array.shape}."
@@ -389,21 +389,19 @@ class BatchRotation(RotationRepresentation, ABC, Generic[_SingleRotationT]):
         solver: NearestRotationSolver,
         degeneracy_tolerance: float,
     ) -> FloatArray:
-        source_array, target_array = InputValidation.correspondences(
-            sources, targets, 3
-        )
-        weight_array = InputValidation.weights(weights, source_array.shape[:2])
-        tolerance = InputValidation.tolerance(
+        source_array, target_array = InputValidator.correspondences(sources, targets, 3)
+        weight_array = InputValidator.weights(weights, source_array.shape[:2])
+        tolerance = InputValidator.tolerance(
             degeneracy_tolerance, "degeneracy_tolerance"
         )
-        matrices = VectorAlignment.solve(
+        matrices = VectorAligner.solve(
             source_array, target_array, weight_array, solver, tolerance
         )
         return cls._arithmetic.from_rotation_matrices(matrices)
 
     @classmethod
     def _arc_layout(cls, sources: npt.ArrayLike, targets: npt.ArrayLike) -> FloatArray:
-        source_array, target_array = InputValidation.directions(sources, targets, 2)
+        source_array, target_array = InputValidator.directions(sources, targets, 2)
         quaternions = ShortestArc.to_wxyz(source_array, target_array)
         return cls._arithmetic.from_wxyz(quaternions)
 

@@ -7,7 +7,7 @@ import numpy as np
 import numpy.typing as npt
 from array_type import FloatArray
 
-from ...algebra import NearestRotationSolver, SpecialOrthogonalMatrix
+from ...algebra import NearestRotationSolver, SpecialOrthogonalAlgebra
 from ..base import BatchRotation, RotationArithmetic
 from ..base.readonly_array import to_readonly_array
 from .arithmetic import MatrixArithmetic
@@ -31,7 +31,7 @@ class RotationMatrices(BatchRotation[RotationMatrix]):
     ValueError
         If ``value`` does not have shape (N, 3, 3), or if a matrix is not orthogonal
         or does not have determinant +1, within the tolerance of
-        ``SpecialOrthogonalMatrix.validate``.
+        ``SpecialOrthogonalAlgebra.validate``.
     """
 
     value: FloatArray
@@ -41,7 +41,7 @@ class RotationMatrices(BatchRotation[RotationMatrix]):
     def __post_init__(self) -> None:
         """Validate the matrices and store a read-only float64 copy of them."""
         matrices = RotationMatrices._as_matrices(self.value)
-        SpecialOrthogonalMatrix.validate(matrices)
+        SpecialOrthogonalAlgebra.validate(matrices)
         object.__setattr__(self, "value", to_readonly_array(matrices))
 
     @classmethod
@@ -66,7 +66,7 @@ class RotationMatrices(BatchRotation[RotationMatrix]):
             If ``value`` does not have shape (N, 3, 3) or is not finite.
         """
         matrices = cls._as_finite_approximation(value)
-        return cls._from_layout(SpecialOrthogonalMatrix.nearest(matrices, solver))
+        return cls._from_layout(SpecialOrthogonalAlgebra.nearest(matrices, solver))
 
     @classmethod
     def from_approximate_matrices_by_svd(cls, value: npt.ArrayLike) -> Self:
@@ -107,7 +107,7 @@ class RotationMatrices(BatchRotation[RotationMatrix]):
             first two columns of a matrix are linearly dependent.
         """
         matrices = cls._as_finite_approximation(value)
-        projected = SpecialOrthogonalMatrix.project_by_qr(matrices)
+        projected = SpecialOrthogonalAlgebra.project_by_qr(matrices)
         if not np.isfinite(projected).all():
             raise ValueError(
                 "Invalid approximate matrices: the first two columns must be linearly independent."

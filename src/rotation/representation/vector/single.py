@@ -8,9 +8,9 @@ import numpy as np
 import numpy.typing as npt
 from array_type import FloatArray
 
-from ...algebra import ExponentialMap, SkewSymmetricMatrix
+from ...algebra import ExponentialMap, SkewSymmetricConverter
 from ...algebra.vector_products import unit_vectors
-from ..base import InputValidation, RotationArithmetic, SingleRotation
+from ..base import InputValidator, RotationArithmetic, SingleRotation
 from ..base.readonly_array import as_readonly, to_readonly_array
 from ..matrix import RotationMatrix
 from .arithmetic import RotationVectorArithmetic
@@ -102,7 +102,7 @@ class RotationVector(SingleRotation):
             raise ValueError(
                 f"Invalid rotation axis: must be a shape (3,) array, got shape {axis_array.shape}."
             )
-        InputValidation.require_directions(axis_array, "rotation axis")
+        InputValidator.require_directions(axis_array, "rotation axis")
         return cls(value=unit_vectors(axis_array) * angle)
 
     @classmethod
@@ -125,7 +125,7 @@ class RotationVector(SingleRotation):
             raise ValueError(
                 f"Invalid matrix: must be a shape (3, 3) array, got shape {array.shape}."
             )
-        return cls(value=SkewSymmetricMatrix.to_vectors(array))
+        return cls(value=SkewSymmetricConverter.to_vectors(array))
 
     @property
     def skew_matrix(self) -> FloatArray:
@@ -134,7 +134,7 @@ class RotationVector(SingleRotation):
 
         It is the Lie algebra element of the rotation, and ``[ω]× @ v = ω × v``.
         """
-        return SkewSymmetricMatrix.from_vectors(self.value)
+        return SkewSymmetricConverter.from_vectors(self.value)
 
     @property
     def axis(self) -> FloatArray:

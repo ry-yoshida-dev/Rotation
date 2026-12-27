@@ -16,7 +16,7 @@ from rotation import (
     RotationMatrices,
     RotationVectors,
     SingleRotation,
-    SkewSymmetricMatrix,
+    SkewSymmetricConverter,
 )
 
 COUNT = 300
@@ -117,7 +117,7 @@ def test_left_jacobian_matches_the_matrix_exponential(angle: float) -> None:
     """
     vector = vectors_of_angles(np.array([angle]))[0, ...]
     augmented = np.zeros((6, 6))
-    augmented[:3, :3] = SkewSymmetricMatrix.from_vectors(vector)
+    augmented[:3, :3] = SkewSymmetricConverter.from_vectors(vector)
     augmented[:3, 3:] = np.eye(3)
     expected = expm(augmented)[:3, 3:]
     jacobian = ExponentialMap.left_jacobians(vector)

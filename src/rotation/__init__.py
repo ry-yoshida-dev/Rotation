@@ -3,9 +3,9 @@ from .algebra import (
     NearestRotationSolver,
     RodriguesCoefficients,
     ShortestArc,
-    SkewSymmetricMatrix,
-    SpecialOrthogonalMatrix,
-    UnitQuaternion,
+    SkewSymmetricConverter,
+    SpecialOrthogonalAlgebra,
+    UnitQuaternionAlgebra,
 )
 from .estimation import (
     ConvergenceCriteria,
@@ -47,7 +47,7 @@ __all__ = [
     "RotationVectors",
     "ShortestArc",
     "SingleRotation",
-    "SkewSymmetricMatrix",
-    "SpecialOrthogonalMatrix",
-    "UnitQuaternion",
+    "SkewSymmetricConverter",
+    "SpecialOrthogonalAlgebra",
+    "UnitQuaternionAlgebra",
 ]

@@ -6,7 +6,7 @@ from array_type import FloatArray
 from .evaluation_path import SMALLEST_LENGTH, float_list, is_single
 from .polynomial import QUADRATIC_TENSOR_ROWS
 from .rodrigues_coefficients import RodriguesCoefficients
-from .unit_quaternion import UnitQuaternion
+from .unit_quaternion_algebra import UnitQuaternionAlgebra
 
 _REDUCTION_THRESHOLD = np.pi * (1.0 + 8.0 * np.finfo(np.float64).eps)
 """Length above which a rotation vector is wrapped, π plus the rounding of its norm."""
@@ -77,7 +77,7 @@ class ExponentialMap:
             components = np.empty((4, len(rows)), dtype=np.float64)
             ExponentialMap._write_wxyz(rows, components.T)
             quaternions = components.T.reshape(vectors.shape[:-1] + (4,))
-        return UnitQuaternion.to_matrices(quaternions, is_normalized=True)
+        return UnitQuaternionAlgebra.to_matrices(quaternions, is_normalized=True)
 
     @staticmethod
     def to_wxyz(vectors: FloatArray) -> FloatArray:
@@ -186,7 +186,7 @@ class ExponentialMap:
         FloatArray
             Rotation vectors with shape (..., 3).
         """
-        return ExponentialMap.from_wxyz(UnitQuaternion.from_matrices(matrices))
+        return ExponentialMap.from_wxyz(UnitQuaternionAlgebra.from_matrices(matrices))
 
     @staticmethod
     def reduce(vectors: FloatArray) -> FloatArray:

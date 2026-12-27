@@ -3,7 +3,7 @@ from typing import override
 import numpy as np
 from array_type import FloatArray
 
-from ...algebra import UnitQuaternion
+from ...algebra import UnitQuaternionAlgebra
 from ...algebra.evaluation_path import row_slices
 from ..rotation_averager import RotationAverager
 
@@ -25,4 +25,4 @@ class ChordalL2RotationAverager(RotationAverager):
         for rows in row_slices(len(quaternions)):
             chunk = quaternions[rows]
             scatter += (weights[rows, np.newaxis] * chunk).T @ chunk
-        return UnitQuaternion.dominant_eigenvectors(scatter)
+        return UnitQuaternionAlgebra.dominant_eigenvectors(scatter)

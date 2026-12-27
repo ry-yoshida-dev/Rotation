@@ -5,14 +5,14 @@ from array_type import FloatArray
 
 from .evaluation_path import float_list, is_single
 from .nearest_rotation_solver import NearestRotationSolver
-from .unit_quaternion import UnitQuaternion
+from .unit_quaternion_algebra import UnitQuaternionAlgebra
 from .vector_products import cross_products, dot_products, vector_norms
 
 _RELATIVE_TOLERANCE = 1e-5
 """Relative tolerance of the checks, kept from their original ``numpy.allclose`` form."""
 
 
-class SpecialOrthogonalMatrix:
+class SpecialOrthogonalAlgebra:
     """
     Checks, angles, and projections of 3×3 matrices onto SO(3).
 
@@ -51,7 +51,7 @@ class SpecialOrthogonalMatrix:
             raise ValueError(
                 f"Invalid rotation matrix: must be orthogonal, got a deviation of {worst} from orthogonality."
             )
-        determinants = SpecialOrthogonalMatrix.determinants(matrices)
+        determinants = SpecialOrthogonalAlgebra.determinants(matrices)
         deviations: FloatArray = np.abs(determinants - 1.0)
         if not np.all(deviations <= atol + _RELATIVE_TOLERANCE):
             raise ValueError(
@@ -132,9 +132,9 @@ class SpecialOrthogonalMatrix:
         """
         match solver:
             case NearestRotationSolver.SVD:
-                return SpecialOrthogonalMatrix.project_by_svd(matrices)
+                return SpecialOrthogonalAlgebra.project_by_svd(matrices)
             case NearestRotationSolver.QUATERNION:
-                return SpecialOrthogonalMatrix.project_by_quaternion(matrices)
+                return SpecialOrthogonalAlgebra.project_by_quaternion(matrices)
 
     @staticmethod
     def project_by_svd(matrices: FloatArray) -> FloatArray:
@@ -150,7 +150,7 @@ class SpecialOrthogonalMatrix:
         left: FloatArray = decomposition.U
         right: FloatArray = decomposition.Vh
         # Flip the last singular direction where needed to turn a reflection into a rotation.
-        signs = np.sign(SpecialOrthogonalMatrix.determinants(left @ right))
+        signs = np.sign(SpecialOrthogonalAlgebra.determinants(left @ right))
         left[..., :, -1] *= signs[..., np.newaxis]
         return left @ right
 
@@ -166,7 +166,9 @@ class SpecialOrthogonalMatrix:
         matrices : FloatArray
             Approximate rotation matrices with shape (..., 3, 3).
         """
-        return UnitQuaternion.to_matrices(UnitQuaternion.trace_maximizers(matrices))
+        return UnitQuaternionAlgebra.to_matrices(
+            UnitQuaternionAlgebra.trace_maximizers(matrices)
+        )
 
     @staticmethod
     def project_by_qr(matrices: FloatArray) -> FloatArray:

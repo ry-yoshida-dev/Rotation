@@ -2,7 +2,7 @@ from typing import ClassVar, override
 
 from array_type import FloatArray
 
-from ...algebra import ExponentialMap, UnitQuaternion
+from ...algebra import ExponentialMap, UnitQuaternionAlgebra
 from ..base import ArrayForm, RotationArithmetic
 
 
@@ -18,7 +18,7 @@ class QuaternionArithmetic(RotationArithmetic):
 
     @override
     def to_rotation_matrices(self, values: FloatArray) -> FloatArray:
-        return UnitQuaternion.to_matrices(values)
+        return UnitQuaternionAlgebra.to_matrices(values)
 
     @override
     def to_rotation_vectors(self, values: FloatArray) -> FloatArray:
@@ -30,7 +30,7 @@ class QuaternionArithmetic(RotationArithmetic):
 
     @override
     def from_rotation_matrices(self, matrices: FloatArray) -> FloatArray:
-        return UnitQuaternion.from_matrices(matrices)
+        return UnitQuaternionAlgebra.from_matrices(matrices)
 
     @override
     def from_rotation_vectors(self, vectors: FloatArray) -> FloatArray:
@@ -42,16 +42,18 @@ class QuaternionArithmetic(RotationArithmetic):
 
     @override
     def compose(self, left: FloatArray, right: FloatArray) -> FloatArray:
-        return UnitQuaternion.normalize(UnitQuaternion.multiply(left, right))
+        return UnitQuaternionAlgebra.normalize(
+            UnitQuaternionAlgebra.multiply(left, right)
+        )
 
     @override
     def relative_angles(self, left: FloatArray, right: FloatArray) -> FloatArray:
-        return UnitQuaternion.angles(UnitQuaternion.relative(left, right))
+        return UnitQuaternionAlgebra.angles(UnitQuaternionAlgebra.relative(left, right))
 
     @override
     def inverse(self, values: FloatArray) -> FloatArray:
-        return UnitQuaternion.conjugate(values)
+        return UnitQuaternionAlgebra.conjugate(values)
 
     @override
     def angles(self, values: FloatArray) -> FloatArray:
-        return UnitQuaternion.angles(values)
+        return UnitQuaternionAlgebra.angles(values)

@@ -2,7 +2,7 @@ import numpy as np
 from array_type import FloatArray
 
 
-class SkewSymmetricMatrix:
+class SkewSymmetricConverter:
     """
     Conversions between 3-vectors and 3×3 skew-symmetric matrices.
 
