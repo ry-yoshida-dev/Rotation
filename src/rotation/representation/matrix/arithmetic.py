@@ -3,9 +3,8 @@ from typing import ClassVar, cast, override
 import numpy as np
 from array_type import FloatArray
 
-from ..algebra import ExponentialMap, SpecialOrthogonalMatrix, UnitQuaternion
-from ..arithmetic import RotationArithmetic
-from ..array_form import ArrayForm
+from ...algebra import ExponentialMap, SpecialOrthogonalMatrix, UnitQuaternion
+from ..base import ArrayForm, RotationArithmetic
 
 
 class MatrixArithmetic(RotationArithmetic):

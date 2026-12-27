@@ -23,14 +23,14 @@ from rotation import (
     SpecialOrthogonalMatrix,
     UnitQuaternion,
 )
-from rotation._polynomial import (
+from rotation.algebra.evaluation_path import CHUNK_ROWS
+from rotation.algebra.polynomial import (
     BILINEAR_TENSOR_ROWS,
     QUADRATIC_TENSOR_ROWS,
     BilinearMap,
     QuadraticMap,
     QuaternionPolynomials,
 )
-from rotation.evaluation_path import CHUNK_ROWS
 
 # Lengths on both sides of every path boundary: floats (1), row-major outer products
 # up to the quadratic and bilinear limits, component-major products beyond, and more

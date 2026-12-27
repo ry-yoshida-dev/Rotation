@@ -2,50 +2,47 @@ from typing import ClassVar, override
 
 from array_type import FloatArray
 
-from ..algebra import ExponentialMap, UnitQuaternion
-from ..arithmetic import RotationArithmetic
-from ..array_form import ArrayForm
+from ...algebra import ExponentialMap, UnitQuaternion
+from ..base import ArrayForm, RotationArithmetic
 
 
-class RotationVectorArithmetic(RotationArithmetic):
+class QuaternionArithmetic(RotationArithmetic):
     """
-    Arithmetic of rotation vectors.
+    Arithmetic of scalar-first unit quaternions: composition is the Hamilton product, renormalized.
 
-    Results are reduced to lengths in [0, π]: vectors already in range pass through
-    bit for bit, and composition goes through quaternions, the cheapest exact route.
-    Angles are the stored lengths, which may exceed π.
+    The inverse is the conjugate, which keeps the sign of the scalar part.
     """
 
-    layout_form: ClassVar[ArrayForm] = ArrayForm.ROTATION_VECTOR
+    layout_form: ClassVar[ArrayForm] = ArrayForm.UNIT_WXYZ
     composition_form: ClassVar[ArrayForm] = ArrayForm.UNIT_WXYZ
 
     @override
     def to_rotation_matrices(self, values: FloatArray) -> FloatArray:
-        return ExponentialMap.to_matrices(values)
+        return UnitQuaternion.to_matrices(values)
 
     @override
     def to_rotation_vectors(self, values: FloatArray) -> FloatArray:
-        return values
+        return ExponentialMap.from_wxyz(values)
 
     @override
     def to_wxyz(self, values: FloatArray) -> FloatArray:
-        return ExponentialMap.to_wxyz(values)
+        return values
 
     @override
     def from_rotation_matrices(self, matrices: FloatArray) -> FloatArray:
-        return ExponentialMap.from_matrices(matrices)
+        return UnitQuaternion.from_matrices(matrices)
 
     @override
     def from_rotation_vectors(self, vectors: FloatArray) -> FloatArray:
-        return ExponentialMap.reduce(vectors)
+        return ExponentialMap.to_wxyz(vectors)
 
     @override
     def from_wxyz(self, quaternions: FloatArray) -> FloatArray:
-        return ExponentialMap.from_wxyz(quaternions)
+        return quaternions
 
     @override
     def compose(self, left: FloatArray, right: FloatArray) -> FloatArray:
-        return ExponentialMap.from_wxyz(UnitQuaternion.multiply(left, right))
+        return UnitQuaternion.normalize(UnitQuaternion.multiply(left, right))
 
     @override
     def relative_angles(self, left: FloatArray, right: FloatArray) -> FloatArray:
@@ -53,8 +50,8 @@ class RotationVectorArithmetic(RotationArithmetic):
 
     @override
     def inverse(self, values: FloatArray) -> FloatArray:
-        return -ExponentialMap.reduce(values)
+        return UnitQuaternion.conjugate(values)
 
     @override
     def angles(self, values: FloatArray) -> FloatArray:
-        return ExponentialMap.angles(values)
+        return UnitQuaternion.angles(values)

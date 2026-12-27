@@ -7,8 +7,8 @@ import numpy as np
 import numpy.typing as npt
 from array_type import FloatArray
 
-from .algebra import NearestRotationSolver, ShortestArc
-from .estimation import VectorAlignment
+from ...algebra import NearestRotationSolver, ShortestArc
+from ...estimation import VectorAlignment
 from .representation import RotationRepresentation
 from .validation import InputValidation
 

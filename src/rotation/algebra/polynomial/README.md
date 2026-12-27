@@ -1,8 +1,8 @@
-# _polynomial
+# polynomial
 
 ## Overview
 
-Private machinery for the quaternion kernels: polynomial formulas written once, which evaluate on Python floats for one rotation and on NumPy stacks for many.
+Internal machinery for the quaternion kernels: polynomial formulas written once, which evaluate on Python floats for one rotation and on NumPy stacks for many.
 
 ## Components
 

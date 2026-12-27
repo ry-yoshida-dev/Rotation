@@ -5,15 +5,15 @@ from typing import cast
 import numpy as np
 from array_type import FloatArray
 
-from .._polynomial import RingElement
 from ..algebra import (
     NearestRotationSolver,
     ShortestArc,
     SpecialOrthogonalMatrix,
     UnitQuaternion,
 )
-from ..evaluation_path import row_slices
-from ..vector_products import dot_products, matrix_vector_products, vector_norms
+from ..algebra.evaluation_path import row_slices
+from ..algebra.polynomial import RingElement
+from ..algebra.vector_products import dot_products, matrix_vector_products, vector_norms
 
 
 class VectorAlignment:

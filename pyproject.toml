@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rotation"
-version = "0.2.0"
+version = "0.3.0"
 authors = [
   { name = "Ryuto Yoshida" },
 ]
@@ -81,4 +81,4 @@ convention = "numpy"
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["D"]
 # BatchRotation keeps its explicit covariant TypeVar; PEP 695 syntax would leave variance to inference.
-"src/rotation/batch.py" = ["UP046"]
+"src/rotation/representation/base/batch.py" = ["UP046"]

@@ -11,7 +11,6 @@ Rotations stored as rotation vectors (axis–angle): the direction is the rotati
 | [single.py](./single.py) | `RotationVector`, one rotation vector. |
 | [batch.py](./batch.py) | `RotationVectors`, N rotation vectors. |
 | [arithmetic.py](./arithmetic.py) | `RotationVectorArithmetic`, operations that reduce results to lengths in [0, π]. |
-| [skew_symmetric.py](./skew_symmetric.py) | `SkewSymmetricMatrix`, re-exported from `algebra`. |
 | [protocol.py](./protocol.py) | Structural type of rotation vector containers. |
 
 ## Examples
@@ -19,7 +18,7 @@ Rotations stored as rotation vectors (axis–angle): the direction is the rotati
 ```python
 import numpy as np
 
-from rotation.vector import RotationVector
+from rotation import RotationVector
 
 vector = RotationVector.from_axis_angle(axis=[1.0, 0.0, 0.0], angle=np.pi / 4)
 print(vector.angle)  # 0.785398...

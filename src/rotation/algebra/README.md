@@ -15,6 +15,9 @@ Closed-form kernels of SO(3) on raw NumPy stacks of shape (..., 3), (..., 4), or
 | [nearest_rotation_solver.py](./nearest_rotation_solver.py) | `NearestRotationSolver`, the solvers of the nearest rotation to a matrix. |
 | [shortest_arc.py](./shortest_arc.py) | `ShortestArc`, the smallest rotation between two directions. |
 | [skew_symmetric.py](./skew_symmetric.py) | `SkewSymmetricMatrix`, the hat and vee maps. |
+| [vector_products.py](./vector_products.py) | Typed products, norms, and directions of vectors along the last axis. |
+| [evaluation_path.py](./evaluation_path.py) | Choice between Python floats, one stack, and chunks when a kernel evaluates its input. |
+| [polynomial](./polynomial/README.md) | Internal polynomial formulas shared by floats and arrays, and their evaluation on stacks. |
 
 ## Examples
 

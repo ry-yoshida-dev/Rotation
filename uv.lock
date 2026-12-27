@@ -7,7 +7,7 @@ resolution-markers = [
 ]
 
 [options]
-exclude-newer = "2026-12-20T00:44:18.169453Z"
+exclude-newer = "2026-12-20T01:02:41.392393Z"
 exclude-newer-span = "P7D"
 
 [options.exclude-newer-package]
@@ -456,7 +456,7 @@ wheels = [
 
 [[package]]
 name = "rotation"
-version = "0.2.0"
+version = "0.3.0"
 source = { editable = "." }
 dependencies = [
     { name = "array-type" },

@@ -4,7 +4,7 @@ import numpy as np
 from array_type import FloatArray
 
 from ...algebra import UnitQuaternion
-from ...evaluation_path import row_slices
+from ...algebra.evaluation_path import row_slices
 from ..rotation_averager import RotationAverager
 
 

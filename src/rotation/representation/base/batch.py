@@ -8,8 +8,8 @@ import numpy as np
 import numpy.typing as npt
 from array_type import BoolArray, FloatArray, IntegerArray
 
-from .algebra import NearestRotationSolver, ShortestArc
-from .estimation import (
+from ...algebra import NearestRotationSolver, ShortestArc
+from ...estimation import (
     DEFAULT_CONVERGENCE_CRITERIA,
     ConvergenceCriteria,
     ResidualNorm,
