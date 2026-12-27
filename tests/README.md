@@ -25,3 +25,7 @@ Pytest suite for the `rotation` package.
 | [test_rotation_matrix.py](./test_rotation_matrix.py) | Tests for `RotationMatrix`. |
 | [test_rotation_vector.py](./test_rotation_vector.py) | Tests for `RotationVector`. |
 | [test_quaternion.py](./test_quaternion.py) | Tests for `Quaternion` and `QuaternionFormat`. |
+| [test_scipy_reference.py](./test_scipy_reference.py) | Tests of conversions, operations, and Jacobians against SciPy at every angle regime. |
+| [test_direction_extremes.py](./test_direction_extremes.py) | Tests for shortest arcs and axes of nearly opposite, tiny, and huge directions. |
+| [test_input_dtype.py](./test_input_dtype.py) | Tests that the kernels evaluate in float64 whatever the input's dtype. |
+| [test_copies.py](./test_copies.py) | Tests that copied and unpickled rotations stay immutable. |
