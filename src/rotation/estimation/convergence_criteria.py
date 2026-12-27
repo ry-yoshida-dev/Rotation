@@ -1,4 +1,6 @@
+import math
 from dataclasses import dataclass
+from numbers import Integral
 
 
 @dataclass(frozen=True)
@@ -14,13 +16,15 @@ class ConvergenceCriteria:
     max_iterations : int, default 100
         Largest number of updates, at least 1.
     tolerance : float, default 1e-12
-        Angle in radians of an update below which the estimate counts as converged;
-        positive.
+        Angle in radians of an update below which the estimate counts as converged,
+        in (0, π].
 
     Raises
     ------
+    TypeError
+        If ``max_iterations`` is not an integer.
     ValueError
-        If ``max_iterations`` is less than 1 or ``tolerance`` is not positive.
+        If ``max_iterations`` is less than 1 or ``tolerance`` is outside (0, π].
     """
 
     max_iterations: int = 100
@@ -28,13 +32,19 @@ class ConvergenceCriteria:
 
     def __post_init__(self) -> None:
         """Validate the limits."""
+        if isinstance(self.max_iterations, bool) or not isinstance(
+            self.max_iterations, Integral
+        ):
+            raise TypeError(
+                f"Invalid max_iterations: must be an integer, got {self.max_iterations!r}."
+            )
         if self.max_iterations < 1:
             raise ValueError(
                 f"Invalid max_iterations: must be at least 1, got {self.max_iterations}."
             )
-        if not self.tolerance > 0.0:
+        if not 0.0 < self.tolerance <= math.pi:
             raise ValueError(
-                f"Invalid tolerance: must be positive, got {self.tolerance}."
+                f"Invalid tolerance: must be in (0, π], got {self.tolerance}."
             )
 
 
