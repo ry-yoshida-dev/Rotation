@@ -152,6 +152,26 @@ class TestBatchRotationAcrossRepresentations:
         assert isinstance(selected, representation)
         np.testing.assert_array_equal(selected.value, batch.value[1:2])
 
+    def test_ellipsis_before_a_position_selects_a_rotation(
+        self,
+        representation: type[BatchRotation[SingleRotation]],
+        quarter_turns: RotationVectors,
+    ) -> None:
+        """
+        Verify an ellipsis that stands for no axis leaves the position to the rotations.
+
+        Output: single rotation for a position, batch for an array of them.
+        """
+        batch = representation.from_rotation(quarter_turns)
+        components = (slice(None),) * (batch.value.ndim - 1)
+        single = batch[cast(int, cast(object, (..., 1, *components)))]
+        assert isinstance(single, SingleRotation)
+        np.testing.assert_array_equal(single.value, batch[1].value)
+        rows = np.array([2, 0])
+        selected = batch[cast(IntegerArray, cast(object, (..., rows, *components)))]
+        assert isinstance(selected, representation)
+        np.testing.assert_array_equal(selected.value, batch[rows].value)
+
     def test_matmul_with_single_broadcasts_on_both_sides(
         self,
         representation: type[BatchRotation[SingleRotation]],
