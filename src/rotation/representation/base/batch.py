@@ -376,7 +376,11 @@ class BatchRotation(RotationRepresentation, ABC, Generic[_SingleRotationT]):
         """Return whether ``index``, which selects as many components as a rotation has, keeps their order."""
         if not isinstance(index, tuple):
             return True
-        for entry in cast(tuple[object, ...], index)[1:]:
+        # A new axis, as in ``batch[0, None]``, moves no component.
+        entries = [
+            entry for entry in cast(tuple[object, ...], index) if entry is not None
+        ]
+        for entry in entries[1:]:
             if entry is Ellipsis:
                 continue
             if not isinstance(entry, slice):

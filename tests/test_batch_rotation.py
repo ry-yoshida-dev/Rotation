@@ -135,6 +135,23 @@ class TestBatchRotationAcrossRepresentations:
                 cast(IntegerArray, cast(object, (slice(None), slice(None, None, -1))))
             ]
 
+    @pytest.mark.parametrize("index", [(1, None), (None, 1)])
+    def test_new_axis_makes_a_batch_of_one(
+        self,
+        representation: type[BatchRotation[SingleRotation]],
+        quarter_turns: RotationVectors,
+        index: tuple[int | None, int | None],
+    ) -> None:
+        """
+        Verify a position with a new axis selects a batch that holds this rotation.
+
+        Output: batch of length 1.
+        """
+        batch = representation.from_rotation(quarter_turns)
+        selected = batch[cast(IntegerArray, cast(object, index))]
+        assert isinstance(selected, representation)
+        np.testing.assert_array_equal(selected.value, batch.value[1:2])
+
     def test_matmul_with_single_broadcasts_on_both_sides(
         self,
         representation: type[BatchRotation[SingleRotation]],
