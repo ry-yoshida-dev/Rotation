@@ -91,6 +91,7 @@ class UnitQuaternionAlgebra:
         quaternions : FloatArray
             Quaternions with shape (..., 4).
         """
+        quaternions = np.asarray(quaternions, dtype=np.float64)
         conjugates = -quaternions
         conjugates[..., 0] = quaternions[..., 0]
         return conjugates
@@ -124,6 +125,7 @@ class UnitQuaternionAlgebra:
         quaternions : FloatArray
             Quaternions with shape (..., 4).
         """
+        quaternions = np.asarray(quaternions, dtype=np.float64)
         # The first non-zero component decides the sign; w comes first.
         is_nonzero = np.abs(quaternions) > 0.0
         first = np.argmax(is_nonzero, axis=-1)[..., np.newaxis]

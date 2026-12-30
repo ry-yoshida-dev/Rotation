@@ -339,20 +339,38 @@ class BatchRotation(RotationRepresentation, ABC, Generic[_SingleRotationT]):
         IndexError
             If ``index`` selects anything other than whole rotations.
         """
+        if self._reaches_into_rotations(index):
+            raise IndexError(
+                "Invalid index: must select whole rotations, got an index into their components."
+            )
+        # Positions tell a rotation from a column of three components, which the
+        # shape of the selected values does not.
+        batch_index = index[0] if isinstance(index, tuple) and index else index
+        positions = np.asarray(np.arange(len(self))[batch_index])
+        if positions.ndim > 1:
+            raise IndexError(
+                f"Invalid index: must select rotations along one axis, got shape {positions.shape}."
+            )
         selected: FloatArray = self.value[index]
-        element_shape = self.value.shape[1:]
-        if selected.shape[1:] == element_shape and selected.ndim == self.value.ndim:
+        if positions.ndim == 1:
             return self._with_value(selected)
-        if selected.shape == element_shape:
-            return self._single_with_value(selected)
-        raise IndexError(
-            f"Invalid index: must select whole rotations of shape {element_shape}, got shape {selected.shape}."
-        )
+        return self._single_with_value(selected)
 
     def __iter__(self) -> Iterator[_SingleRotationT]:
         """Iterate over the rotations one by one."""
         for index in range(len(self)):
             yield self._single_with_value(cast(FloatArray, self.value[index]))
+
+    @staticmethod
+    def _reaches_into_rotations(index: object) -> bool:
+        """Return whether ``index`` selects among the components of the rotations, not only among the rotations."""
+        if not isinstance(index, tuple):
+            return False
+        component_indices = cast(tuple[object, ...], index)[1:]
+        return not all(
+            entry is Ellipsis or (isinstance(entry, slice) and entry == slice(None))
+            for entry in component_indices
+        )
 
     def _check_pairable(
         self, other: SingleRotation | BatchRotation[SingleRotation]

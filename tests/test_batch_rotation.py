@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 import numpy as np
 import pytest
+from array_type import IntegerArray
 
 from rotation import (
     BatchRotation,
@@ -105,6 +108,28 @@ class TestBatchRotationAcrossRepresentations:
         assert len(batch[np.array([0, 2])]) == 2
         assert len(batch[np.array([True, False, True])]) == 2
         assert [rotation.angle for rotation in batch] == pytest.approx([np.pi / 2] * 3)
+
+    def test_index_into_components_raises(
+        self,
+        representation: type[BatchRotation[SingleRotation]],
+        quarter_turns: RotationVectors,
+    ) -> None:
+        """
+        Verify an index into the components of three rotations is not taken for a rotation.
+
+        Output: IndexError, also where the selected values have the shape of one
+        rotation; full trailing slices keep whole rotations.
+        """
+        batch = representation.from_rotation(quarter_turns)
+        element_shape = batch.value.shape[1:]
+        mask = np.zeros(batch.value.shape, dtype=np.bool_)
+        mask.reshape(-1)[: np.prod(element_shape)] = True
+        column = (slice(None),) * len(element_shape) + (0,)
+        for index in (column, (..., 0), (0, 0), (slice(None), np.arange(2)), mask):
+            with pytest.raises(IndexError):
+                _ = batch[cast(IntegerArray, index)]
+        for rows in (np.arange(2), (slice(2), slice(None))):
+            assert len(batch[cast(IntegerArray, rows)]) == 2
 
     def test_matmul_with_single_broadcasts_on_both_sides(
         self,

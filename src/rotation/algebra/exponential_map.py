@@ -266,7 +266,7 @@ class ExponentialMap:
         FloatArray
             Jacobians with shape (..., 3, 3).
         """
-        return ExponentialMap.left_jacobians(-vectors)
+        return ExponentialMap.left_jacobians(-np.asarray(vectors, dtype=np.float64))
 
     @staticmethod
     def inverse_left_jacobians(vectors: FloatArray) -> FloatArray:
@@ -309,7 +309,9 @@ class ExponentialMap:
         FloatArray
             Inverse Jacobians with shape (..., 3, 3).
         """
-        return ExponentialMap.inverse_left_jacobians(-vectors)
+        return ExponentialMap.inverse_left_jacobians(
+            -np.asarray(vectors, dtype=np.float64)
+        )
 
     @staticmethod
     def _combine(

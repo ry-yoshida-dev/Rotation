@@ -27,9 +27,9 @@ class SkewSymmetricConverter:
         FloatArray
             Matrices with shape (..., 3, 3).
         """
-        matrices = np.zeros(
-            (*vectors.shape[:-1], 3, 3), dtype=np.result_type(vectors, 1.0)
-        )
+        # Converting first keeps the negations of unsigned integers from wrapping around.
+        vectors = vectors.astype(np.result_type(vectors, 1.0), copy=False)
+        matrices = np.zeros((*vectors.shape[:-1], 3, 3), dtype=vectors.dtype)
         matrices[..., 0, 1] = -vectors[..., 2]
         matrices[..., 0, 2] = vectors[..., 1]
         matrices[..., 1, 0] = vectors[..., 2]
