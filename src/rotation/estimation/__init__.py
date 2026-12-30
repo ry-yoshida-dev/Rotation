@@ -1,4 +1,6 @@
 from .convergence_criteria import DEFAULT_CONVERGENCE_CRITERIA, ConvergenceCriteria
+from .median_refiner import MedianRefiner
+from .radial_profile import RadialProfile
 from .residual_norm import ResidualNorm
 from .rotation_averager import RotationAverager
 from .rotation_averagers import (
@@ -18,6 +20,8 @@ __all__ = [
     "ConvergenceCriteria",
     "GeodesicL1RotationAverager",
     "GeodesicL2RotationAverager",
+    "MedianRefiner",
+    "RadialProfile",
     "ResidualNorm",
     "RotationAverager",
     "RotationDistance",
