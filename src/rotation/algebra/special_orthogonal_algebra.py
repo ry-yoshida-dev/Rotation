@@ -11,6 +11,9 @@ from .vector_products import cross_products, dot_products, vector_norms
 _RELATIVE_TOLERANCE = 1e-5
 """Relative tolerance of the checks, kept from their original ``numpy.allclose`` form."""
 
+_DEPENDENCE_TOLERANCE = 8.0 * float(np.finfo(np.float64).eps)
+"""Sine of the angle between two columns up to which they count as linearly dependent, the rounding of Gram–Schmidt."""
+
 
 class SpecialOrthogonalAlgebra:
     """
@@ -180,8 +183,8 @@ class SpecialOrthogonalAlgebra:
         the third column is the cross product of the first two, which makes the
         determinant +1. The result keeps the direction of the first column. It is
         cheaper than the SVD projection but not the closest rotation in general.
-        Matrices whose first two columns are linearly dependent give non-finite
-        results.
+        Matrices whose first two columns are linearly dependent up to rounding, or
+        have squares out of the range of floats, give non-finite results.
 
         Parameters
         ----------
@@ -192,11 +195,15 @@ class SpecialOrthogonalAlgebra:
         first = matrices[..., :, 0]
         second = matrices[..., :, 1]
         with np.errstate(divide="ignore", invalid="ignore"):
-            first = first / vector_norms(first, keepdims=True)
+            lengths = vector_norms(first, keepdims=True)
+            first = first / np.where(np.isfinite(lengths), lengths, np.nan)
+            limits = _DEPENDENCE_TOLERANCE * vector_norms(second, keepdims=True)
             for _ in range(2):
                 overlap = dot_products(first, second)
                 second = second - overlap[..., np.newaxis] * first
-            second = second / vector_norms(second, keepdims=True)
+            norms = vector_norms(second, keepdims=True)
+            # What remains of a dependent column is rounding, which has no direction.
+            second = second / np.where(norms > limits, norms, np.nan)
         rotations = np.empty(matrices.shape, dtype=np.float64)
         rotations[..., :, 0] = first
         rotations[..., :, 1] = second
