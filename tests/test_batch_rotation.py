@@ -128,8 +128,12 @@ class TestBatchRotationAcrossRepresentations:
         for index in (column, (..., 0), (0, 0), (slice(None), np.arange(2)), mask):
             with pytest.raises(IndexError):
                 _ = batch[cast(IntegerArray, index)]
-        for rows in (np.arange(2), (slice(2), slice(None))):
+        for rows in (np.arange(2), (slice(2), slice(None)), (slice(2), slice(0, 4))):
             assert len(batch[cast(IntegerArray, rows)]) == 2
+        with pytest.raises(IndexError):
+            _ = batch[
+                cast(IntegerArray, cast(object, (slice(None), slice(None, None, -1))))
+            ]
 
     def test_matmul_with_single_broadcasts_on_both_sides(
         self,
