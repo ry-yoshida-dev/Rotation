@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 import numpy as np
 import pytest
+from array_type import IntegerArray
 
 from rotation import (
     BatchRotation,
@@ -105,6 +108,69 @@ class TestBatchRotationAcrossRepresentations:
         assert len(batch[np.array([0, 2])]) == 2
         assert len(batch[np.array([True, False, True])]) == 2
         assert [rotation.angle for rotation in batch] == pytest.approx([np.pi / 2] * 3)
+
+    def test_index_into_components_raises(
+        self,
+        representation: type[BatchRotation[SingleRotation]],
+        quarter_turns: RotationVectors,
+    ) -> None:
+        """
+        Verify an index into the components of three rotations is not taken for a rotation.
+
+        Output: IndexError, also where the selected values have the shape of one
+        rotation; full trailing slices keep whole rotations.
+        """
+        batch = representation.from_rotation(quarter_turns)
+        element_shape = batch.value.shape[1:]
+        mask = np.zeros(batch.value.shape, dtype=np.bool_)
+        mask.reshape(-1)[: np.prod(element_shape)] = True
+        column = (slice(None),) * len(element_shape) + (0,)
+        for index in (column, (..., 0), (0, 0), (slice(None), np.arange(2)), mask):
+            with pytest.raises(IndexError):
+                _ = batch[cast(IntegerArray, index)]
+        for rows in (np.arange(2), (slice(2), slice(None)), (slice(2), slice(0, 4))):
+            assert len(batch[cast(IntegerArray, rows)]) == 2
+        with pytest.raises(IndexError):
+            _ = batch[
+                cast(IntegerArray, cast(object, (slice(None), slice(None, None, -1))))
+            ]
+
+    @pytest.mark.parametrize("index", [(1, None), (None, 1)])
+    def test_new_axis_makes_a_batch_of_one(
+        self,
+        representation: type[BatchRotation[SingleRotation]],
+        quarter_turns: RotationVectors,
+        index: tuple[int | None, int | None],
+    ) -> None:
+        """
+        Verify a position with a new axis selects a batch that holds this rotation.
+
+        Output: batch of length 1.
+        """
+        batch = representation.from_rotation(quarter_turns)
+        selected = batch[cast(IntegerArray, cast(object, index))]
+        assert isinstance(selected, representation)
+        np.testing.assert_array_equal(selected.value, batch.value[1:2])
+
+    def test_ellipsis_before_a_position_selects_a_rotation(
+        self,
+        representation: type[BatchRotation[SingleRotation]],
+        quarter_turns: RotationVectors,
+    ) -> None:
+        """
+        Verify an ellipsis that stands for no axis leaves the position to the rotations.
+
+        Output: single rotation for a position, batch for an array of them.
+        """
+        batch = representation.from_rotation(quarter_turns)
+        components = (slice(None),) * (batch.value.ndim - 1)
+        single = batch[cast(int, cast(object, (..., 1, *components)))]
+        assert isinstance(single, SingleRotation)
+        np.testing.assert_array_equal(single.value, batch[1].value)
+        rows = np.array([2, 0])
+        selected = batch[cast(IntegerArray, cast(object, (..., rows, *components)))]
+        assert isinstance(selected, representation)
+        np.testing.assert_array_equal(selected.value, batch[rows].value)
 
     def test_matmul_with_single_broadcasts_on_both_sides(
         self,

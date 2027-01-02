@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import cast
 
 import numpy as np
 import pytest
@@ -12,6 +13,7 @@ from rotation import (
     ExponentialMap,
     RodriguesCoefficients,
     ShortestArc,
+    SkewSymmetricConverter,
     SpecialOrthogonalAlgebra,
     UnitQuaternionAlgebra,
 )
@@ -37,6 +39,8 @@ KERNELS: list[tuple[Callable[[FloatArray], FloatArray], FloatArray]] = [
     (RodriguesCoefficients.sine_remainder_ratio, VECTORS),
     (RodriguesCoefficients.cotangent_ratio, VECTORS),
     (UnitQuaternionAlgebra.normalize, QUATERNIONS),
+    (UnitQuaternionAlgebra.conjugate, QUATERNIONS),
+    (UnitQuaternionAlgebra.canonical, QUATERNIONS),
     (UnitQuaternionAlgebra.to_matrices, QUATERNIONS),
     (UnitQuaternionAlgebra.from_matrices, MATRICES),
     (UnitQuaternionAlgebra.angles, QUATERNIONS),
@@ -84,3 +88,24 @@ def test_zero_vectors_of_any_dtype_are_the_identity(
     quaternions = np.tile(np.array([1, 0, 0, 0], dtype=dtype), (count, 1))
     np.testing.assert_array_equal(ExponentialMap.to_wxyz(vectors), quaternions)
     np.testing.assert_array_equal(ExponentialMap.from_wxyz(quaternions), vectors)
+
+
+@pytest.mark.parametrize(
+    "kernel",
+    [
+        ExponentialMap.right_jacobians,
+        ExponentialMap.inverse_right_jacobians,
+        SkewSymmetricConverter.from_vectors,
+    ],
+)
+def test_unsigned_integers_do_not_wrap_when_negated(
+    kernel: Callable[[FloatArray], FloatArray],
+) -> None:
+    """
+    Verify the kernels that negate their input on unsigned integers.
+
+    Output: the result of the same values in float64.
+    """
+    expected = np.array([[1.0, 0.0, 2.0], [0.0, 1.0, 1.0]])
+    vectors = cast(FloatArray, expected.astype(np.uint8))
+    np.testing.assert_array_equal(kernel(vectors), kernel(expected))

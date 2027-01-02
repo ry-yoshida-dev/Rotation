@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from rotation import RotationMatrix
+from rotation import RotationMatrices, RotationMatrix
 
 
 class TestRotationMatrixValidation:
@@ -97,6 +97,53 @@ class TestRotationMatrixFactories:
         fitted = RotationMatrix.from_approximate_matrix_by_qr(noisy)
         expected = noisy[:, 0] / np.linalg.norm(noisy[:, 0])
         np.testing.assert_allclose(fitted.x_axis, expected, atol=1e-12)
+
+    def test_from_approximate_matrix_by_qr_rejects_dependent_columns(self) -> None:
+        """
+        Verify columns that are parallel up to rounding are not orthonormalized into an arbitrary rotation.
+
+        Input: random first columns with multiples of them as second columns.
+        Output: ValueError for each of them, alone and in a batch.
+        """
+        generator = np.random.default_rng(0)
+        for factor in (1.0, -2.0, 3.3, 1e-7, 1e7):
+            for _ in range(50):
+                matrix = generator.standard_normal((3, 3))
+                matrix[:, 1] = factor * matrix[:, 0]
+                with pytest.raises(ValueError, match="linearly independent"):
+                    _ = RotationMatrix.from_approximate_matrix_by_qr(matrix)
+                with pytest.raises(ValueError, match="linearly independent"):
+                    _ = RotationMatrices.from_approximate_matrices_by_qr(
+                        np.stack([np.eye(3), matrix])
+                    )
+
+    @pytest.mark.filterwarnings("ignore:overflow")
+    @pytest.mark.parametrize("scales", [(1e200, 1.0), (1.0, 1e200), (1e200, 1e200)])
+    def test_from_approximate_matrix_by_qr_rejects_overflow(
+        self, scales: tuple[float, float]
+    ) -> None:
+        """
+        Verify columns whose squares overflow do not give a matrix with zero columns.
+
+        Output: ValueError.
+        """
+        with pytest.raises(ValueError):
+            _ = RotationMatrix.from_approximate_matrix_by_qr(np.diag([*scales, 1.0]))
+
+    @pytest.mark.parametrize("scale", [1e-3, 1.0, 1e3])
+    def test_from_approximate_matrix_by_qr_ignores_scale(self, scale: float) -> None:
+        """
+        Verify the projection of a scaled rotation, and that nearly parallel columns still have one.
+
+        Input: a rotation times ``scale``; columns 1e-12 radians apart.
+        Output: the rotation; the rotation that keeps the plane of the columns.
+        """
+        truth = RotationMatrix.random(np.random.default_rng(2))
+        fitted = RotationMatrix.from_approximate_matrix_by_qr(scale * truth.value)
+        assert fitted.angle_to(truth) < 1e-15
+        near = scale * np.array([[1.0, 1.0, 0.0], [0.0, 1e-12, 0.0], [0.0, 0.0, 1.0]])
+        fitted = RotationMatrix.from_approximate_matrix_by_qr(near)
+        np.testing.assert_allclose(fitted.value, np.eye(3), atol=1e-15)
 
     @pytest.mark.parametrize(
         "factory",

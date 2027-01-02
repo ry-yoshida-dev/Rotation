@@ -341,18 +341,58 @@ class BatchRotation(RotationRepresentation, ABC, Generic[_SingleRotationT]):
         """
         selected: FloatArray = self.value[index]
         element_shape = self.value.shape[1:]
-        if selected.shape[1:] == element_shape and selected.ndim == self.value.ndim:
-            return self._with_value(selected)
-        if selected.shape == element_shape:
+        # The shape alone does not tell a rotation from a column of three components.
+        if selected.shape == element_shape and self._is_position(index):
             return self._single_with_value(selected)
+        if (
+            selected.ndim == self.value.ndim
+            and selected.shape[1:] == element_shape
+            and self._keeps_components(index)
+        ):
+            return self._with_value(selected)
         raise IndexError(
-            f"Invalid index: must select whole rotations of shape {element_shape}, got shape {selected.shape}."
+            f"Invalid index: must select whole rotations of shape {element_shape} along one axis, got shape {selected.shape}."
         )
 
     def __iter__(self) -> Iterator[_SingleRotationT]:
         """Iterate over the rotations one by one."""
         for index in range(len(self)):
             yield self._single_with_value(cast(FloatArray, self.value[index]))
+
+    def _is_position(self, index: object) -> bool:
+        """Return whether ``index``, which selects values of one rotation's shape, is the position of a rotation."""
+        if isinstance(index, (int, np.integer)):
+            return True
+        if not isinstance(index, tuple):
+            return np.ndim(cast(npt.ArrayLike, index)) == 0
+        entries = cast(tuple[object, ...], index)
+        position = cast(npt.ArrayLike, self._axis_entries(entries)[0])
+        return np.ndim(position) == 0 and self._keeps_components(entries)
+
+    def _keeps_components(self, index: object) -> bool:
+        """Return whether ``index``, which selects as many components as a rotation has, keeps their order."""
+        if not isinstance(index, tuple):
+            return True
+        for entry in self._axis_entries(cast(tuple[object, ...], index))[1:]:
+            if not isinstance(entry, slice):
+                return False
+            step = cast("slice[object, object, int | None]", entry).step
+            if step is not None and step < 0:
+                return False
+        return True
+
+    def _axis_entries(self, index: tuple[object, ...]) -> list[object]:
+        """Return what ``index`` selects along each axis of ``value``, the rotations first."""
+        # A new axis, as in ``batch[0, None]``, moves no component.
+        entries = [entry for entry in index if entry is not None]
+        positions = [
+            position for position, entry in enumerate(entries) if entry is Ellipsis
+        ]
+        if positions:
+            # An ellipsis stands for whole axes, as in ``batch[..., 0, :]``.
+            skipped = self.value.ndim - (len(entries) - 1)
+            entries[positions[0] : positions[0] + 1] = [slice(None)] * skipped
+        return entries
 
     def _check_pairable(
         self, other: SingleRotation | BatchRotation[SingleRotation]

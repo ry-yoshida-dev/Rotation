@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 import pytest
 from scipy.spatial.transform import Rotation
@@ -131,6 +133,66 @@ class TestMeanMethods:
             weights, distance=RotationDistance.GEODESIC, norm=ResidualNorm.L1
         )
         assert median.angle_to(rotations[0]) < 1e-9
+
+    @pytest.mark.parametrize("distance", list(RotationDistance))
+    @pytest.mark.parametrize("lighter_weight", [0.5, 0.99, 0.9999])
+    def test_median_of_two_rotations_is_the_heavier_one(
+        self, distance: RotationDistance, lighter_weight: float
+    ) -> None:
+        """
+        Verify the median of two rotations 1 radian apart, which Weiszfeld's iteration only approaches slowly.
+
+        Output: the heavier rotation, however close the weights are.
+        """
+        rotations = RotationVectors(value=np.array([[0.0, 0.0, 0.2], [0.0, 0.0, 1.2]]))
+        median = rotations.mean([1.0, lighter_weight], distance, ResidualNorm.L1)
+        assert median.is_close(rotations[0], atol=1e-12)
+
+    def test_geodesic_median_of_two_equal_rotations_is_their_middle(self) -> None:
+        """
+        Verify a tie between all rotations on the way from one to the other is settled symmetrically.
+
+        Output: the rotation halfway.
+        """
+        rotations = RotationVectors(value=np.array([[0.0, 0.0, 0.0], [0.0, 0.0, 1.0]]))
+        median = rotations.mean(
+            distance=RotationDistance.GEODESIC, norm=ResidualNorm.L1
+        )
+        np.testing.assert_allclose(median.value, [0.0, 0.0, 0.5], atol=1e-12)
+
+    @pytest.mark.parametrize("distance", list(RotationDistance))
+    def test_median_converges_within_the_default_criteria(
+        self, distance: RotationDistance
+    ) -> None:
+        """
+        Verify medians of few unequally weighted rotations, on which Weiszfeld's iteration alone needs thousands of updates.
+
+        Output: the median that far more updates give, to 1e-9 radians.
+        """
+        generator = np.random.default_rng(3)
+        many = ConvergenceCriteria(max_iterations=5000)
+        for seed in range(30):
+            count = int(generator.integers(3, 9))
+            rotations = noisy_rotations(count, 0.5, seed)
+            weights = generator.uniform(0.1, 3.0, count)
+            median = rotations.mean(weights, distance, ResidualNorm.L1)
+            reference = rotations.mean(weights, distance, ResidualNorm.L1, many)
+            assert median.is_close(reference, atol=1e-9)
+
+    @pytest.mark.parametrize("distance", list(RotationDistance))
+    def test_median_leaves_a_rotation_that_is_not_the_median(
+        self, distance: RotationDistance
+    ) -> None:
+        """
+        Verify a start exactly on a light rotation, midway between unequal groups of rotations.
+
+        Output: the rotation that holds more than half of the weight.
+        """
+        angles = np.array([-0.2, 0.0, 0.5])
+        light = 2.05 * math.sin(0.2) / math.sin(0.5)
+        rotations = RotationVectors(value=np.outer(angles, [0.0, 0.0, 1.0]))
+        median = rotations.mean([2.05, 0.9, light], distance, ResidualNorm.L1)
+        assert median.is_close(rotations[0], atol=1e-12)
 
     @pytest.mark.parametrize("distance", list(RotationDistance))
     @pytest.mark.parametrize("norm", list(ResidualNorm))
